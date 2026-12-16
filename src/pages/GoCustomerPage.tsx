@@ -4,8 +4,8 @@ import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded'
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded'
 import { api } from '../api'
-import type { GoOrder } from '../go'
-import { loadPlaces, savePlaces, type SavedPlace } from '../savedPlaces'
+import type { GoOrder, GoProfile } from '../go'
+import ProfileForm from './go/ProfileForm'
 import HomeTab, { type Prefill } from './go/HomeTab'
 import TrackingView from './go/TrackingView'
 import ActivityTab from './go/ActivityTab'
@@ -20,7 +20,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   const [booking, setBooking] = useState(false)
   const [prefill, setPrefill] = useState<Prefill>(null)
   const [homeKey, setHomeKey] = useState(0)
-  const [saved, setSaved] = useState<SavedPlace[]>(() => loadPlaces(phone))
+  const [profile, setProfile] = useState<GoProfile | null>(null)
   const [ratePrompt, setRatePrompt] = useState<number | null>(null)
   const previous = useRef<GoOrder[]>([])
 
@@ -34,6 +34,11 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
     } catch { /* keep the last list */ }
   }, [token])
 
+  const loadProfile = useCallback(async () => {
+    try { setProfile(await api.raw<GoProfile>('GET', '/go/me', undefined, token)) } catch { /* retried on next open */ }
+  }, [token])
+  useEffect(() => { const t = window.setTimeout(() => void loadProfile(), 0); return () => window.clearTimeout(t) }, [loadProfile])
+
   const liveOrders = useMemo(() => orders.filter(live), [orders])
   const hasLive = liveOrders.length > 0
 
@@ -43,7 +48,12 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
     return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [load, hasLive])
 
-  function updateSaved(places: SavedPlace[]) { setSaved(places); savePlaces(phone, places) }
+  async function savePlace(place: { label: string; address: string; lat: number; lng: number }) {
+    setProfile(await api.raw<GoProfile>('PUT', '/go/me/places', place, token))
+  }
+  async function removePlace(id: number) {
+    setProfile(await api.raw<GoProfile>('DELETE', `/go/me/places/${id}`, undefined, token))
+  }
   function rebook(order: GoOrder) {
     setPrefill({ pickup: { address: order.pickupAddress, lat: order.pickupLat, lng: order.pickupLng }, drop: { address: order.dropAddress, lat: order.dropLat, lng: order.dropLng } })
     setHomeKey((k) => k + 1); setBooking(true); setTab(0)
@@ -54,15 +64,16 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   }
 
   const tracking = hasLive && !booking
+  if (profile && !profile.complete) return <Box sx={{ maxWidth: 560, mx: 'auto' }}><ProfileForm token={token} profile={profile} onSaved={setProfile} /></Box>
   const ratingOrder = orders.find((o) => o.id === ratePrompt)
 
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', minHeight: '100dvh', pb: 10, position: 'relative' }}>
       {tab === 0 && (tracking
         ? <TrackingView orders={liveOrders} token={token} onChange={() => void load()} onBookAnother={() => { setPrefill(null); setHomeKey((k) => k + 1); setBooking(true) }} />
-        : <HomeTab key={homeKey} token={token} orders={orders} saved={saved} prefill={prefill} hasLive={hasLive} onBackToLive={() => setBooking(false)} onPlaced={() => { setBooking(false); setPrefill(null); void load() }} />)}
+        : <HomeTab key={homeKey} token={token} orders={orders} saved={profile?.places ?? []} prefill={prefill} hasLive={hasLive} onBackToLive={() => setBooking(false)} onPlaced={() => { setBooking(false); setPrefill(null); void load() }} />)}
       {tab === 1 && <ActivityTab orders={orders} token={token} onChange={() => void load()} onTrack={() => { setBooking(false); setTab(0) }} onRebook={rebook} />}
-      {tab === 2 && <AccountTab phone={phone} orders={orders} saved={saved} onSaved={updateSaved} dark={dark} onToggleMode={onToggleMode} onSignOut={onSignOut} />}
+      {tab === 2 && <AccountTab phone={phone} orders={orders} profile={profile} token={token} onProfile={setProfile} onSavePlace={savePlace} onRemovePlace={removePlace} dark={dark} onToggleMode={onToggleMode} onSignOut={onSignOut} />}
 
       <Paper elevation={8} sx={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 560, zIndex: 1300 }}>
         {hasLive && tab !== 0 && (

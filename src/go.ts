@@ -45,3 +45,9 @@ export const goStatusLabels: Record<GoStatus, string> = {
 
 export const goVehicleLabels: Record<string, string> = { BIKE: 'Bike', AUTO: 'Auto', MINI_TRUCK: 'Mini truck' }
 export const money = (value: number) => `₹${Number(value).toFixed(0)}`
+
+export interface GoPlace { id: number; label: string; address: string; lat: number; lng: number }
+export interface GoProfile {
+  phoneNumber: string; email?: string | null; fullName?: string | null; photoUrl?: string | null
+  emergencyName?: string | null; emergencyPhone?: string | null; complete: boolean; places: GoPlace[]
+}
