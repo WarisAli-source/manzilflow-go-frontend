@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Rating, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, CardContent, Chip, LinearProgress, MenuItem, Rating, Stack, TextField, Typography } from '@mui/material'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded'
 import { api } from '../api'
@@ -10,6 +10,23 @@ import { goStatusLabels, goVehicleLabels, money, type GoOrder, type GoQuoteLine 
 import { formatDateTime } from '../utils'
 
 type Pin = { lat: number; lng: number } | null
+
+function StatusBanner({ status, driverName }: { status: string; driverName?: string | null }) {
+  const requested = status === 'REQUESTED'
+  const text = requested ? 'Finding a driver near you…' : status === 'ASSIGNED' ? `${driverName ?? 'Your driver'} is heading to the pickup point` : 'Your parcel is on the way'
+  const hint = requested ? 'This usually takes a few minutes. You can keep this screen open, we will update it as soon as a driver accepts.' : undefined
+  return (
+    <Box sx={{ mb: 2, p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+        <Box sx={{ position: 'relative', width: 20, height: 20, flexShrink: 0, '&::before': requested ? { content: '""', position: 'absolute', inset: 0, borderRadius: '50%', bgcolor: 'primary.main', animation: 'goPulse 1.4s ease-out infinite' } : undefined, '@keyframes goPulse': { '0%': { transform: 'scale(1)', opacity: 0.7 }, '100%': { transform: 'scale(2.6)', opacity: 0 } } }}>
+          <Box sx={{ position: 'absolute', inset: 4, borderRadius: '50%', bgcolor: requested ? 'primary.main' : 'success.main' }} />
+        </Box>
+        <Box><Typography sx={{ fontWeight: 700 }}>{text}</Typography>{hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}</Box>
+      </Stack>
+      {requested && <LinearProgress sx={{ mt: 1.5, borderRadius: 1 }} />}
+    </Box>
+  )
+}
 
 function OrderDetail({ order, token, onChange }: { order: GoOrder; token: string; onChange: () => void }) {
   const [error, setError] = useState('')
@@ -29,6 +46,7 @@ function OrderDetail({ order, token, onChange }: { order: GoOrder; token: string
           <Chip color={order.status === 'DELIVERED' ? 'success' : order.status === 'CANCELLED' ? 'default' : 'primary'} label={goStatusLabels[order.status]} />
         </Stack>
         {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
+        {active && <StatusBanner status={order.status} driverName={order.driverName} />}
         <Typography variant="body2">From: {order.pickupAddress}</Typography>
         <Typography variant="body2">To: {order.dropAddress} ({order.receiverName}, {order.receiverPhone})</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{order.distanceKm} km · {money(order.fare)} · pay {order.paymentMode.toLowerCase()} to the driver · {formatDateTime(order.createdAt)}</Typography>
@@ -64,6 +82,8 @@ export default function GoCustomerPage({ token, onBack, backLabel = 'Back to my 
   const [receiverPhone, setReceiverPhone] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [showForm, setShowForm] = useState(false)
 
   const load = useCallback(async () => {
     try { setOrders(await api.raw<GoOrder[]>('GET', '/go/orders', undefined, token)) } catch { /* keep the last list */ }
@@ -94,9 +114,17 @@ export default function GoCustomerPage({ token, onBack, backLabel = 'Back to my 
   }
 
   function useMyLocation() {
-    navigator.geolocation?.getCurrentPosition(
-      (position) => setPickup({ lat: Number(position.coords.latitude.toFixed(6)), lng: Number(position.coords.longitude.toFixed(6)) }),
-      () => setError('Could not read your location. Tap the map to set pickup instead.'),
+    if (!navigator.geolocation) { setError('Your browser cannot share location. Search an address or tap the map.'); return }
+    setLocating(true); setError('')
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const pin = { lat: Number(position.coords.latitude.toFixed(6)), lng: Number(position.coords.longitude.toFixed(6)) }
+        setPickup(pin)
+        setPickupAddress(`Current location (${pin.lat}, ${pin.lng})`)
+        void reversePlace(pin.lat, pin.lng).then((name) => { if (name) setPickupAddress(name) }).finally(() => setLocating(false))
+      },
+      () => { setLocating(false); setError('Could not read your location. Allow location access, search an address, or tap the map.') },
+      { enableHighAccuracy: true, timeout: 15000 },
     )
   }
 
@@ -111,12 +139,16 @@ export default function GoCustomerPage({ token, onBack, backLabel = 'Back to my 
         dropAddress, dropLat: drop.lat, dropLng: drop.lng, itemDescription: item || undefined, receiverName, receiverPhone,
       }, token)
       setPickup(null); setDrop(null); setQuote([]); setVehicle(''); setItem(''); setPickupAddress(''); setDropAddress('')
+      setShowForm(false)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not place the order')
     } finally { setBusy(false) }
   }
 
+  const activeOrders = orders.filter((o) => o.status === 'REQUESTED' || o.status === 'ASSIGNED' || o.status === 'PICKED_UP')
+  const pastOrders = orders.filter((o) => !activeOrders.includes(o))
+  const tracking = activeOrders.length > 0 && !showForm
   const lines = pickup && drop ? quote : []
   const chosen = lines.find((line) => line.vehicleType === vehicle)
 
@@ -126,12 +158,21 @@ export default function GoCustomerPage({ token, onBack, backLabel = 'Back to my 
       <Typography variant="h5" sx={{ fontWeight: 800 }}>ManzilFlow Go</Typography>
       <Typography color="text.secondary" sx={{ mb: 2 }}>Send something across town today. Pick the two points on the map, choose a vehicle and book.</Typography>
 
+      {tracking && (
+        <>
+          <Typography variant="h6" sx={{ mb: 1 }}>Your delivery</Typography>
+          {activeOrders.map((order) => <OrderDetail key={order.id} order={order} token={token} onChange={() => void load()} />)}
+          <Button variant="outlined" onClick={() => setShowForm(true)} sx={{ mb: 3 }}>Book another delivery</Button>
+        </>
+      )}
+      {!tracking && <>
+      {activeOrders.length > 0 && <Button onClick={() => setShowForm(false)} sx={{ mb: 1 }}>Back to my live delivery</Button>}
       <Card variant="outlined" sx={{ mb: 3 }}>
         <CardContent>
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{!pickup ? '1. Tap the map to set the pickup point' : !drop ? '2. Tap the map to set the drop point' : 'Pickup and drop set'}</Typography>
           <Box sx={{ my: 1 }}><GoMap pickup={pickup} drop={drop} onMapClick={pickOnMap} /></Box>
           <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-            <Button size="small" startIcon={<MyLocationRoundedIcon />} onClick={useMyLocation}>Use my location as pickup</Button>
+            <Button size="small" startIcon={<MyLocationRoundedIcon />} disabled={locating} onClick={useMyLocation}>{locating ? 'Finding your location…' : 'Use my location as pickup'}</Button>
             <Button size="small" onClick={() => { setPickup(null); setDrop(null); setQuote([]) }}>Reset pins</Button>
           </Stack>
           <Stack spacing={2}>
@@ -153,10 +194,10 @@ export default function GoCustomerPage({ token, onBack, backLabel = 'Back to my 
           </Stack>
         </CardContent>
       </Card>
-
-      <Typography variant="h6" sx={{ mb: 1 }}>Your Go orders</Typography>
-      {orders.length === 0 && <Typography color="text.secondary">No orders yet.</Typography>}
-      {orders.map((order) => <OrderDetail key={order.id} order={order} token={token} onChange={() => void load()} />)}
+      </>}
+      {pastOrders.length > 0 && <Typography variant="h6" sx={{ mb: 1 }}>{tracking ? 'Earlier orders' : 'Your Go orders'}</Typography>}
+      {orders.length === 0 && !tracking && <Typography color="text.secondary">No orders yet.</Typography>}
+      {pastOrders.map((order) => <OrderDetail key={order.id} order={order} token={token} onChange={() => void load()} />)}
     </Box>
   )
 }
