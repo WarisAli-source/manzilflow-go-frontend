@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import { Alert, Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, Paper, Stack, Typography } from '@mui/material'
+import CallRoundedIcon from '@mui/icons-material/CallRounded'
+import { api } from '../../api'
+import GoMap from '../../components/GoMap'
+import { goStatusLabels, money, type GoOrder } from '../../go'
+import { etaMinutes, initials, vehicleInfo } from './vehicles'
+
+const steps = ['Booked', 'Driver assigned', 'Picked up', 'Delivered']
+
+type Props = { orders: GoOrder[]; token: string; onChange: () => void; onBookAnother: () => void }
+
+export default function TrackingView({ orders, token, onChange, onBookAnother }: Props) {
+  const [selected, setSelected] = useState<number | null>(null)
+  const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState('')
+  const order = orders.find((o) => o.id === selected) ?? orders[0]
+  if (!order) return null
+
+  const index = order.status === 'REQUESTED' ? 0 : order.status === 'ASSIGNED' ? 1 : 2
+  const driverPin = order.driverLat != null && order.driverLng != null ? { lat: order.driverLat, lng: order.driverLng } : null
+  const headline = order.status === 'REQUESTED' ? 'Finding a driver near you…' : order.status === 'ASSIGNED' ? `${order.driverName ?? 'Your driver'} is on the way to pickup` : 'Your parcel is on the way'
+  const sub = order.status === 'REQUESTED' ? 'This usually takes a few minutes. You can leave this screen open, it updates by itself.' : order.status === 'ASSIGNED' ? 'Keep your parcel ready. Share the delivery code only at handover.' : `Heading to the drop point · about ${etaMinutes(order.vehicleType, order.distanceKm)} min trip`
+  const canCancel = order.status === 'REQUESTED' || order.status === 'ASSIGNED'
+  const Icon = vehicleInfo[order.vehicleType]?.Icon
+
+  async function cancel() {
+    setError('')
+    try { await api.raw('POST', `/go/orders/${order!.id}/cancel`, {}, token); setConfirm(false); onChange() } catch (e) { setConfirm(false); setError(e instanceof Error ? e.message : 'Could not cancel') }
+  }
+
+  return (
+    <Box>
+      <Box sx={{ position: 'relative', isolation: 'isolate' }}>
+        <GoMap pickup={{ lat: order.pickupLat, lng: order.pickupLng }} drop={{ lat: order.dropLat, lng: order.dropLng }} driver={driverPin} height="42dvh" />
+      </Box>
+      <Paper elevation={6} sx={{ position: 'relative', zIndex: 1100, mt: -3, borderRadius: '24px 24px 0 0', p: 2.5, pb: 3 }}>
+        {orders.length > 1 && (
+          <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
+            {orders.map((o) => <Chip key={o.id} label={`Order #${o.id}`} clickable color={o.id === order.id ? 'primary' : 'default'} onClick={() => setSelected(o.id)} />)}
+          </Stack>
+        )}
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+          {order.status === 'REQUESTED' && (
+            <Box sx={{ position: 'relative', width: 22, height: 22, flexShrink: 0, '&::before': { content: '""', position: 'absolute', inset: 0, borderRadius: '50%', bgcolor: 'primary.main', animation: 'goPulse 1.4s ease-out infinite' }, '@keyframes goPulse': { '0%': { transform: 'scale(1)', opacity: 0.7 }, '100%': { transform: 'scale(2.8)', opacity: 0 } } }}>
+              <Box sx={{ position: 'absolute', inset: 5, borderRadius: '50%', bgcolor: 'primary.main' }} />
+            </Box>
+          )}
+          <Box><Typography variant="h6" sx={{ fontWeight: 800 }}>{headline}</Typography><Typography variant="body2" color="text.secondary">{sub}</Typography></Box>
+        </Stack>
+        {order.status === 'REQUESTED' && <LinearProgress sx={{ mt: 2, borderRadius: 1 }} />}
+
+        <Stack direction="row" spacing={0.75} sx={{ mt: 2.5 }}>
+          {steps.map((label, i) => (
+            <Box key={label} sx={{ flex: 1 }}>
+              <Box sx={{ height: 5, borderRadius: 3, bgcolor: i <= index ? 'primary.main' : 'divider' }} />
+              <Typography variant="caption" color={i <= index ? 'text.primary' : 'text.secondary'} sx={{ fontWeight: i === index ? 700 : 400 }}>{label}</Typography>
+            </Box>
+          ))}
+        </Stack>
+
+        {order.driverName && (
+          <Stack direction="row" spacing={1.5} sx={{ mt: 2.5, p: 1.5, borderRadius: 2, bgcolor: 'action.hover', alignItems: 'center' }}>
+            <Avatar sx={{ bgcolor: 'primary.main', width: 48, height: 48 }}>{initials(order.driverName)}</Avatar>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 700 }}>{order.driverName}</Typography>
+              <Typography variant="body2" color="text.secondary">{vehicleInfo[order.vehicleType]?.label ?? order.vehicleType}{driverPin ? ' · live location on map' : ' · location not shared yet'}</Typography>
+            </Box>
+            {order.driverPhone && <IconButton component="a" href={`tel:${order.driverPhone}`} color="primary" aria-label="Call driver" sx={{ bgcolor: 'background.paper' }}><CallRoundedIcon /></IconButton>}
+          </Stack>
+        )}
+
+        {order.deliveryCode && (
+          <Box sx={{ mt: 2, p: 2, borderRadius: 2, border: 1, borderColor: 'divider', textAlign: 'center' }}>
+            <Typography variant="caption" color="text.secondary">Delivery code · tell the driver only at handover</Typography>
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'center', mt: 1 }}>
+              {order.deliveryCode.split('').map((digit, i) => <Box key={i} sx={{ width: 40, height: 50, display: 'grid', placeItems: 'center', borderRadius: 1.5, bgcolor: 'action.hover', fontSize: 26, fontWeight: 800 }}>{digit}</Box>)}
+            </Stack>
+          </Box>
+        )}
+
+        <Box sx={{ mt: 2.5 }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+            <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#1b8a3a', mt: 0.8, flexShrink: 0 }} />
+            <Box><Typography variant="caption" color="text.secondary">Pickup</Typography><Typography variant="body2">{order.pickupAddress}</Typography></Box>
+          </Stack>
+          <Box sx={{ ml: '4px', borderLeft: 2, borderColor: 'divider', height: 14 }} />
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+            <Box sx={{ width: 10, height: 10, bgcolor: '#d32f2f', mt: 0.8, flexShrink: 0 }} />
+            <Box><Typography variant="caption" color="text.secondary">Drop · {order.receiverName} · {order.receiverPhone}</Typography><Typography variant="body2">{order.dropAddress}</Typography></Box>
+          </Stack>
+        </Box>
+
+        <Stack direction="row" sx={{ mt: 2.5, p: 1.5, borderRadius: 2, bgcolor: 'action.hover', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+            {Icon && <Icon color="action" />}
+            <Box><Typography sx={{ fontWeight: 600 }}>{vehicleInfo[order.vehicleType]?.label ?? order.vehicleType} · {order.distanceKm} km</Typography><Typography variant="caption" color="text.secondary">{order.itemDescription ? `${order.itemDescription} · ` : ''}Cash to driver · {goStatusLabels[order.status]}</Typography></Box>
+          </Stack>
+          <Typography sx={{ fontWeight: 800, fontSize: 20 }}>{money(order.fare)}</Typography>
+        </Stack>
+
+        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+        <Stack direction="row" spacing={1.5} sx={{ mt: 2.5 }}>
+          <Button fullWidth variant="outlined" onClick={onBookAnother}>Book another</Button>
+          {canCancel && <Button fullWidth color="error" variant="outlined" onClick={() => setConfirm(true)}>Cancel order</Button>}
+        </Stack>
+      </Paper>
+
+      <Dialog open={confirm} onClose={() => setConfirm(false)}>
+        <DialogTitle>Cancel this delivery?</DialogTitle>
+        <DialogContent><Typography>{order.status === 'ASSIGNED' ? 'A driver is already on the way. ' : ''}You can book again at any time.</Typography></DialogContent>
+        <DialogActions><Button onClick={() => setConfirm(false)}>Keep order</Button><Button color="error" onClick={() => void cancel()}>Cancel order</Button></DialogActions>
+      </Dialog>
+    </Box>
+  )
+}

@@ -93,7 +93,7 @@ export default function App() {
   if (customer) {
     content = (
       <Suspense fallback={<Box sx={{ p: 4 }}>Opening ManzilFlow Go…</Box>}>
-        <GoCustomerPage token={customer.accessToken} backLabel="Sign out" onBack={() => { write(CUSTOMER_KEY, null); setCustomer(null) }} />
+        <GoCustomerPage token={customer.accessToken} phone={customer.phoneNumber} dark={mode === 'dark'} onToggleMode={toggleMode} onSignOut={() => { write(CUSTOMER_KEY, null); setCustomer(null) }} />
       </Suspense>
     )
   } else if (driver) {
@@ -133,7 +133,7 @@ export default function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       {content}
-      {(customer || driver || asDriver) && (
+      {!customer && (driver || asDriver) && (
         <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
           <IconButton onClick={toggleMode} aria-label="Toggle colour mode" sx={{ position: 'fixed', right: 12, bottom: 12, bgcolor: 'background.paper', boxShadow: 3 }}>
             {mode === 'light' ? <DarkModeRoundedIcon /> : <LightModeRoundedIcon />}

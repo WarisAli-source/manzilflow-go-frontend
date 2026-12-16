@@ -8,7 +8,7 @@ type Props = {
   drop?: Pin
   driver?: Pin
   onMapClick?: (lat: number, lng: number) => void
-  height?: number
+  height?: number | string
 }
 
 const defaultCenter: [number, number] = [20.5937, 78.9629]
@@ -32,14 +32,14 @@ function Fit({ pins }: { pins: [number, number][] }) {
 export default function GoMap({ pickup, drop, driver, onMapClick, height = 340 }: Props) {
   const pins: [number, number][] = [pickup, drop, driver].filter(Boolean).map((p) => [p!.lat, p!.lng])
   return (
-    <MapContainer center={pins[0] ?? defaultCenter} zoom={pins.length ? 14 : 5} style={{ height, width: '100%', borderRadius: 8 }}>
+    <MapContainer center={pins[0] ?? defaultCenter} zoom={pins.length ? 14 : 5} style={{ height, width: '100%' }}>
       <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Clicks onMapClick={onMapClick} />
       <Fit pins={pins} />
-      {pickup && drop && <Polyline positions={[[pickup.lat, pickup.lng], [drop.lat, drop.lng]]} pathOptions={{ dashArray: '6 8' }} />}
-      {pickup && <CircleMarker center={[pickup.lat, pickup.lng]} radius={10} pathOptions={{ color: '#1b8a3a', fillOpacity: 0.9 }}><Popup>Pickup</Popup></CircleMarker>}
-      {drop && <CircleMarker center={[drop.lat, drop.lng]} radius={10} pathOptions={{ color: '#d32f2f', fillOpacity: 0.9 }}><Popup>Drop</Popup></CircleMarker>}
-      {driver && <CircleMarker center={[driver.lat, driver.lng]} radius={9} pathOptions={{ color: '#1f4fd8', fillOpacity: 0.9 }}><Popup>Driver</Popup></CircleMarker>}
+      {pickup && drop && <Polyline positions={[[pickup.lat, pickup.lng], [drop.lat, drop.lng]]} pathOptions={{ dashArray: '6 8', color: '#5878ec' }} />}
+      {pickup && <CircleMarker center={[pickup.lat, pickup.lng]} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#1b8a3a', fillOpacity: 1 }}><Popup>Pickup</Popup></CircleMarker>}
+      {drop && <CircleMarker center={[drop.lat, drop.lng]} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#d32f2f', fillOpacity: 1 }}><Popup>Drop</Popup></CircleMarker>}
+      {driver && <CircleMarker center={[driver.lat, driver.lng]} radius={11} pathOptions={{ color: '#fff', weight: 3, fillColor: '#1f4fd8', fillOpacity: 1 }}><Popup>Driver</Popup></CircleMarker>}
     </MapContainer>
   )
 }
