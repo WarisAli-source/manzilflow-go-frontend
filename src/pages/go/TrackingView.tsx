@@ -64,7 +64,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
             <Avatar sx={{ bgcolor: 'primary.main', width: 48, height: 48 }}>{initials(order.driverName)}</Avatar>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography sx={{ fontWeight: 700 }}>{order.driverName}</Typography>
-              <Typography variant="body2" color="text.secondary">{vehicleInfo[order.vehicleType]?.label ?? order.vehicleType}{driverPin ? ' · live location on map' : ' · location not shared yet'}</Typography>
+              <Typography variant="body2" color="text.secondary">{order.driverRating ? `★ ${order.driverRating.toFixed(1)} (${order.driverRatingCount}) · ` : 'New driver · '}{vehicleInfo[order.vehicleType]?.label ?? order.vehicleType}{order.vehicleNumber ? ` · ${order.vehicleNumber}` : ''}{driverPin ? ' · live on map' : ''}</Typography>
             </Box>
             {order.driverPhone && <IconButton component="a" href={`tel:${order.driverPhone}`} color="primary" aria-label="Call driver" sx={{ bgcolor: 'background.paper' }}><CallRoundedIcon /></IconButton>}
           </Stack>

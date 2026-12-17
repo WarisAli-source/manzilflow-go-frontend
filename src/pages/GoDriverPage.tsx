@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Box, Button, Card, CardContent, Chip, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, CardContent, Chip, Rating, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { api } from '../api'
 import type { AuthUser } from '../types'
 import GoMap from '../components/GoMap'
-import { goStatusLabels, goVehicleLabels, money, type GoOrder } from '../go'
+import { goStatusLabels, goVehicleLabels, money, type GoEarnings, type GoOrder } from '../go'
+import { formatDateTime } from '../utils'
 
 function Job({ job, token, onChange }: { job: GoOrder; token: string; onChange: () => void }) {
   const [code, setCode] = useState('')
@@ -46,11 +47,43 @@ function Job({ job, token, onChange }: { job: GoOrder; token: string; onChange: 
   )
 }
 
+function Earnings({ token }: { token: string }) {
+  const [data, setData] = useState<GoEarnings | null>(null)
+  const load = useCallback(() => { api.raw<GoEarnings>('GET', '/go/driver/earnings', undefined, token).then(setData).catch(() => undefined) }, [token])
+  useEffect(() => { const t = window.setTimeout(load, 0); return () => window.clearTimeout(t) }, [load])
+  if (!data) return <Typography color="text.secondary">Loading earnings…</Typography>
+  const stats: [string, string][] = [['Today', money(data.today)], ['This week', money(data.week)], ['This month', money(data.month)], ['All time', money(data.total)], ['Trips', String(data.trips)], ['Your rating', data.averageRating ? `★ ${data.averageRating.toFixed(1)} (${data.ratings})` : 'No ratings yet']]
+  return (
+    <Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1.5, mb: 3 }}>
+        {stats.map(([name, value]) => <Box key={name} sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}><Typography variant="h6" sx={{ fontWeight: 800 }}>{value}</Typography><Typography variant="caption" color="text.secondary">{name}</Typography></Box>)}
+      </Box>
+      <Typography variant="caption" color="text.secondary">Earnings are the cash fares collected from customers on delivered trips.</Typography>
+      <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>Recent deliveries</Typography>
+      {data.recent.length === 0 && <Typography color="text.secondary">No deliveries yet.</Typography>}
+      {data.recent.map((o) => (
+        <Card key={o.id} variant="outlined" sx={{ mb: 1.5 }}><CardContent>
+          <Stack direction="row" sx={{ justifyContent: 'space-between' }}><Typography sx={{ fontWeight: 700 }}>#{o.id} · {money(o.fare)}</Typography><Typography variant="body2" color="text.secondary">{formatDateTime(o.deliveredAt ?? o.createdAt)}</Typography></Stack>
+          <Typography variant="body2" color="text.secondary" noWrap>{o.pickupAddress.split(',')[0]} → {o.dropAddress.split(',')[0]}</Typography>
+          <Stack direction="row" spacing={2} sx={{ mt: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Typography variant="body2">Customer rated you: {o.rating ? `${o.rating}★` : '–'}</Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Typography variant="body2">Rate customer</Typography>
+              <Rating size="small" value={o.customerRating ?? null} readOnly={!!o.customerRating} onChange={(_, v) => { if (v) void api.raw('POST', `/go/driver/jobs/${o.id}/rate-customer`, { rating: v }, token).then(load).catch(() => undefined) }} />
+            </Stack>
+          </Stack>
+        </CardContent></Card>
+      ))}
+    </Box>
+  )
+}
+
 export default function GoDriverPage({ user }: { user: AuthUser }) {
   const token = user.accessToken
   const [jobs, setJobs] = useState<GoOrder[]>([])
   const [loaded, setLoaded] = useState(false)
   const [sharing, setSharing] = useState(() => (typeof navigator !== 'undefined' && navigator.geolocation ? '' : 'This device cannot share location.'))
+  const [tab, setTab] = useState(0)
   const jobsRef = useRef<GoOrder[]>([])
 
   const load = useCallback(async () => {
@@ -86,11 +119,15 @@ export default function GoDriverPage({ user }: { user: AuthUser }) {
 
   return (
     <Box>
+      <Tabs value={tab} onChange={(_, v: number) => setTab(v)} sx={{ mb: 2 }}><Tab label="Jobs" /><Tab label="Earnings" /></Tabs>
+      {tab === 1 && <Earnings token={token} />}
+      {tab === 0 && <>
       <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>Go jobs</Typography>
       <Typography color="text.secondary" sx={{ mb: 2 }}>On-demand orders assigned to you. Keep this page open so customers can follow you.</Typography>
       {sharing && <Alert severity="info" sx={{ mb: 2 }}>{sharing}</Alert>}
       {loaded && jobs.length === 0 && <Typography color="text.secondary">No Go jobs right now. New ones appear here once the dispatcher assigns them.</Typography>}
       {jobs.map((job) => <Job key={job.id} job={job} token={token} onChange={() => void load()} />)}
+      </>}
     </Box>
   )
 }

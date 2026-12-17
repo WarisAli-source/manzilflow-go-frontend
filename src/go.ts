@@ -29,7 +29,13 @@ export interface GoOrder {
   deliveredAt?: string | null
   cancelReason?: string | null
   rating?: number | null
+  vehicleNumber?: string | null
+  driverRating?: number | null
+  driverRatingCount?: number | null
+  customerRating?: number | null
 }
+
+export interface GoEarnings { today: number; week: number; month: number; total: number; trips: number; averageRating?: number | null; ratings: number; recent: GoOrder[] }
 
 export interface GoQuoteLine { vehicleType: string; distanceKm: number; fare: number }
 export interface GoFare { vehicleType: string; baseFare: number; perKm: number; minFare: number }
