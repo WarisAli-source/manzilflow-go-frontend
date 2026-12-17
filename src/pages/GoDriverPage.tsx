@@ -120,7 +120,7 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
 
   useEffect(() => {
     const first = window.setTimeout(() => { void loadProfile().then(() => loadAll()); loadToday() }, 0)
-    const timer = window.setInterval(() => void loadAll(), 5000)
+    const timer = window.setInterval(() => { if (!document.hidden) void loadAll() }, 5000)
     return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [loadAll, loadProfile, loadToday])
 
