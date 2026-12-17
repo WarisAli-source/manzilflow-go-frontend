@@ -4,12 +4,12 @@ import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import { api, ApiError } from '../api'
 import type { AuthUser } from '../types'
 
-type Props = { onAuthenticated: (user: AuthUser) => void; onCustomer: () => void }
+type Props = { onAuthenticated: (user: AuthUser) => void; onCustomer: () => void; onApply: () => void }
 
 const digits = (value: string) => value.replace(/\D/g, '').slice(0, 6)
 
 /** Driver sign in: phone + OTP, or email + password followed by an emailed OTP. */
-export default function DriverLogin({ onAuthenticated, onCustomer }: Props) {
+export default function DriverLogin({ onAuthenticated, onCustomer, onApply }: Props) {
   const [tab, setTab] = useState<'phone' | 'email'>('phone')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
@@ -59,6 +59,7 @@ export default function DriverLogin({ onAuthenticated, onCustomer }: Props) {
         {codeSent && <TextField required autoFocus label="6-digit OTP" autoComplete="one-time-code" slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '\\d{6}' } }} value={code} onChange={(e) => setCode(digits(e.target.value))} />}
         <Button type="submit" variant="contained" size="large" disabled={busy}>{busy ? 'Please wait…' : codeSent ? 'Sign in' : 'Send OTP'}</Button>
       </Stack>
+      <Typography sx={{ mt: 3, textAlign: 'center' }} color="text.secondary">New driver? <Button size="small" onClick={onApply}>Apply to drive</Button></Typography>
     </Box>
   )
 }

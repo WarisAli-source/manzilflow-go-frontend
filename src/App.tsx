@@ -9,6 +9,8 @@ import type { AuthUser, CustomerAuthUser } from './types'
 import CustomerAuthScreen from './components/CustomerAuthScreen'
 import DriverLogin from './components/DriverLogin'
 import ForcePasswordDialog from './components/ForcePasswordDialog'
+import DriverApply from './components/DriverApply'
+import RoleSwitch from './components/RoleSwitch'
 import './App.css'
 
 const GoCustomerPage = lazy(() => import('./pages/GoCustomerPage'))
@@ -64,6 +66,7 @@ export default function App() {
   const [customer, setCustomer] = useState<CustomerAuthUser | null>(() => read<CustomerAuthUser>(CUSTOMER_KEY))
   const [driver, setDriver] = useState<AuthUser | null>(() => read<AuthUser>(DRIVER_KEY))
   const [asDriver, setAsDriver] = useState(() => window.location.pathname.startsWith('/driver'))
+  const [applying, setApplying] = useState(false)
   const [notice, setNotice] = useState('')
   const theme = useMemo(() => createAppTheme(mode), [mode])
 
@@ -116,7 +119,9 @@ export default function App() {
       </>
     )
   } else if (asDriver) {
-    content = <DriverLogin onCustomer={() => openDriver(false)} onAuthenticated={(user) => { write(DRIVER_KEY, user); setDriver(user); setNotice('') }} />
+    content = applying
+      ? <DriverApply onBack={() => setApplying(false)} onApprovedSignIn={() => setApplying(false)} />
+      : <DriverLogin onApply={() => setApplying(true)} onCustomer={() => openDriver(false)} onAuthenticated={(user) => { write(DRIVER_KEY, user); setDriver(user); setNotice('') }} />
   } else {
     content = (
       <CustomerAuthScreen
@@ -132,6 +137,7 @@ export default function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      {!customer && !driver && <RoleSwitch driver={asDriver} onChange={(value) => { setApplying(false); openDriver(value) }} />}
       {content}
       {!customer && (driver || asDriver) && (
         <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
