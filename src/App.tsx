@@ -10,6 +10,7 @@ import DriverLogin from './components/DriverLogin'
 import ForcePasswordDialog from './components/ForcePasswordDialog'
 import DriverApply from './components/DriverApply'
 import RoleSwitch from './components/RoleSwitch'
+import { installAudioUnlock } from './sound'
 import './App.css'
 
 const GoCustomerPage = lazy(() => import('./pages/GoCustomerPage'))
@@ -70,6 +71,8 @@ export default function App() {
   const theme = useMemo(() => createAppTheme(mode), [mode])
 
   useEffect(() => { document.documentElement.dataset.theme = mode }, [mode])
+  // Browsers block audio until a user gesture; unlock on first tap/keypress.
+  useEffect(() => installAudioUnlock(), [])
   useEffect(() => {
     setUnauthorizedHandler(() => {
       write(CUSTOMER_KEY, null); write(DRIVER_KEY, null); setCustomer(null); setDriver(null)

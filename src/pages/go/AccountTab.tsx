@@ -8,6 +8,7 @@ import type { PlaceResult } from '../../places'
 import { money, type GoOrder, type GoProfile } from '../../go'
 import ProfileForm from './ProfileForm'
 import { splitAddress } from './vehicles'
+import SoundToggle from '../../components/SoundToggle'
 
 type Props = { phone: string; orders: GoOrder[]; profile: GoProfile | null; token: string; onProfile: (profile: GoProfile) => void; onSavePlace: (place: { label: string; address: string; lat: number; lng: number }) => Promise<void>; onRemovePlace: (id: number) => Promise<void>; dark: boolean; onToggleMode: () => void; onSignOut: () => void }
 
@@ -57,6 +58,11 @@ export default function AccountTab({ phone, orders, profile, token, onProfile, o
 
       <Divider sx={{ my: 2 }} />
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}><Typography sx={{ fontWeight: 600 }}>Dark mode</Typography><Switch checked={dark} onChange={onToggleMode} /></Stack>
+      <Divider sx={{ my: 2 }} />
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Box><Typography sx={{ fontWeight: 600 }}>Notification sounds</Typography><Typography variant="body2" color="text.secondary">Sounds for driver assigned, pickup and delivery</Typography></Box>
+        <SoundToggle />
+      </Stack>
       <Divider sx={{ my: 2 }} />
       <Button fullWidth color="error" variant="outlined" onClick={onSignOut}>Sign out</Button>
 

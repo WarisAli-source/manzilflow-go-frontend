@@ -3,17 +3,23 @@ import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@
 import GoMap from '../../components/GoMap'
 import { api } from '../../api'
 import { goStatusLabels, goVehicleLabels, money, type GoOrder } from '../../go'
+import { playSound } from '../../sound'
 
-type Props = { job: GoOrder; token: string; onChange: () => void }
+type Props = { job: GoOrder; token: string; onChange: () => void; onDelivered?: (jobId: number) => void }
 
-export default function ActiveJob({ job, token, onChange }: Props) {
+export default function ActiveJob({ job, token, onChange, onDelivered }: Props) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function act(path: string, body?: unknown) {
+  async function act(path: string, body?: unknown, kind?: 'pickup' | 'delivered') {
     setError(''); setBusy(true)
-    try { await api.raw('POST', path, body ?? {}, token); onChange() } catch (e) { setError(e instanceof Error ? e.message : 'Action failed') }
+    try {
+      await api.raw('POST', path, body ?? {}, token)
+      if (kind) playSound(kind)
+      if (kind === 'delivered') onDelivered?.(job.id)
+      onChange()
+    } catch (e) { playSound('error'); setError(e instanceof Error ? e.message : 'Action failed') }
     setBusy(false)
   }
 
@@ -42,11 +48,11 @@ export default function ActiveJob({ job, token, onChange }: Props) {
           <Button size="small" variant="outlined" href={`tel:${job.receiverPhone}`}>Call {job.receiverName}</Button>
           <Button size="small" variant="outlined" href={`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`} target="_blank" rel="noreferrer">Navigate</Button>
         </Stack>
-        {toPickup && <Button fullWidth size="large" variant="contained" disabled={busy} onClick={() => void act(`/go/driver/jobs/${job.id}/pickup`)}>Picked up the parcel</Button>}
+        {toPickup && <Button fullWidth size="large" variant="contained" disabled={busy} onClick={() => void act(`/go/driver/jobs/${job.id}/pickup`, {}, 'pickup')}>Picked up the parcel</Button>}
         {job.status === 'PICKED_UP' && (
           <Stack direction="row" spacing={1}>
             <TextField size="small" fullWidth label="Receiver's 6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
-            <Button variant="contained" disabled={busy || code.length !== 6} onClick={() => void act(`/go/driver/jobs/${job.id}/deliver`, { code })}>Deliver</Button>
+            <Button variant="contained" disabled={busy || code.length !== 6} onClick={() => void act(`/go/driver/jobs/${job.id}/deliver`, { code }, 'delivered')}>Deliver</Button>
           </Stack>
         )}
       </Paper>

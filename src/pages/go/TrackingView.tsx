@@ -6,6 +6,7 @@ import GoMap from '../../components/GoMap'
 import { goStatusLabels, money, type GoOrder } from '../../go'
 import { etaMinutes, initials, vehicleInfo } from './vehicles'
 import { useDriverPhoto } from './useDriverPhoto'
+import { playSound } from '../../sound'
 
 const steps = ['Booked', 'Driver assigned', 'Picked up', 'Delivered']
 
@@ -28,7 +29,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
 
   async function cancel() {
     setError('')
-    try { await api.raw('POST', `/go/orders/${order!.id}/cancel`, {}, token); setConfirm(false); onChange() } catch (e) { setConfirm(false); setError(e instanceof Error ? e.message : 'Could not cancel') }
+    try { await api.raw('POST', `/go/orders/${order!.id}/cancel`, {}, token); setConfirm(false); onChange() } catch (e) { playSound('error'); setConfirm(false); setError(e instanceof Error ? e.message : 'Could not cancel') }
   }
 
   return (
