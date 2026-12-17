@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Paper, Stack, Switch, Typography } from '@mui/material'
+import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded'
 import { api, ApiError } from '../api'
 import SoundToggle from '../components/SoundToggle'
@@ -10,6 +11,7 @@ import type { AuthUser } from '../types'
 import { goVehicleLabels, money, type AvailableJob, type DriverProfile, type GoEarnings, type GoOrder } from '../go'
 import ActiveJob from './driver/ActiveJob'
 import EarningsTab from './driver/EarningsTab'
+import TripsTab from './driver/TripsTab'
 
 type Props = { user: AuthUser; dark: boolean; onToggleMode: () => void; onSignOut: () => void }
 type Coords = { latitude: number; longitude: number }
@@ -32,6 +34,18 @@ function RequestCard({ job, busy, onAccept }: { job: AvailableJob; busy: boolean
   )
 }
 
+function alertNewRequest() {
+  try { navigator.vibrate?.([200, 100, 200]) } catch { /* ignore */ }
+  try {
+    const ctx = new AudioContext()
+    const osc = ctx.createOscillator()
+    osc.frequency.value = 880
+    osc.connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.25)
+  } catch { /* sound blocked */ }
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
   return <Box sx={{ flex: 1, p: 1.5, borderRadius: 3, bgcolor: 'action.hover', textAlign: 'center' }}><Typography sx={{ fontWeight: 800 }}>{value}</Typography><Typography variant="caption" color="text.secondary">{label}</Typography></Box>
 }
@@ -49,6 +63,12 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
   const jobsRef = useRef<GoOrder[]>([])
   const coordsRef = useRef<Coords | null>(null)
   const onlineRef = useRef(false)
+  const soundRef = useRef(true)
+  const seenRef = useRef(0)
+  const [sound, setSound] = useState(true)
+  const [editVehicle, setEditVehicle] = useState(false)
+  const [vType, setVType] = useState('BIKE')
+  const [vNumber, setVNumber] = useState('')
   // Sound/popup bookkeeping: dismissed request popups stay in the bucket
   // without re-ringing; self-accepted/delivered jobs don't trigger the
   // "assigned to you" / "cancelled or reassigned" alerts.
@@ -78,7 +98,12 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
       firstLoadRef.current = false
       jobsRef.current = list
       setJobs(list)
-      if (list.length === 0 && onlineRef.current) setAvailable(await api.raw<AvailableJob[]>('GET', '/go/driver/available', undefined, token))
+      if (list.length === 0 && onlineRef.current) {
+        const open = await api.raw<AvailableJob[]>('GET', '/go/driver/available', undefined, token)
+        if (open.length > seenRef.current && soundRef.current) alertNewRequest()
+        seenRef.current = open.length
+        setAvailable(open)
+      }
       else setAvailable([])
     } catch { /* keep last state */ }
   }, [token])
@@ -132,6 +157,13 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
       playSound(next ? 'success' : 'statusChange')
       await loadAll()
     } catch (e) { playSound('error'); setMessage(e instanceof Error ? e.message : 'Could not change status') }
+  }
+
+  async function saveVehicle() {
+    try {
+      const p = await api.raw<DriverProfile>('PUT', '/go/driver/vehicle', { vehicleType: vType, vehicleNumber: vNumber }, token)
+      setProfile(p); setEditVehicle(false); setMessage('')
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not update vehicle') }
   }
 
   async function accept(job: AvailableJob) {
@@ -205,8 +237,9 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
           {activeJob && <ActiveJob key={activeJob.id} job={activeJob} token={token} onDelivered={(id) => selfDeliveredRef.current.add(id)} onChange={() => { void loadAll(); loadToday() }} />}
         </Box>
       )}
-      {tab === 1 && <Box sx={{ p: 2 }}><Typography variant="h5" sx={{ fontWeight: 800, mb: 2 }}>Earnings</Typography><EarningsTab token={token} /></Box>}
-      {tab === 2 && (
+      {tab === 1 && <Box sx={{ p: 2 }}><Typography variant="h5" sx={{ fontWeight: 800, mb: 2 }}>My trips</Typography><TripsTab token={token} /></Box>}
+      {tab === 2 && <Box sx={{ p: 2 }}><Typography variant="h5" sx={{ fontWeight: 800, mb: 2 }}>Earnings</Typography><EarningsTab token={token} /></Box>}
+      {tab === 3 && (
         <Box sx={{ p: 2 }}>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
             <Avatar sx={{ width: 56, height: 56, bgcolor: 'primary.main' }}>{(profile?.name ?? user.firstName).charAt(0)}</Avatar>
@@ -222,7 +255,21 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
           <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
             <Typography variant="caption" color="text.secondary">VEHICLE</Typography>
             <Typography sx={{ fontWeight: 700 }}>{profile?.vehicleType ? (goVehicleLabels[profile.vehicleType] ?? profile.vehicleType) : 'Any vehicle'}{profile?.vehicleNumber ? ` · ${profile.vehicleNumber}` : ''}</Typography>
+            <Button size="small" sx={{ mt: 0.5 }} onClick={() => { setVType(profile?.vehicleType ?? 'BIKE'); setVNumber(profile?.vehicleNumber ?? ''); setEditVehicle(true) }}>Change vehicle</Button>
+            {editVehicle && (
+              <Stack spacing={1.5} sx={{ mt: 1 }}>
+                <TextField select size="small" label="Vehicle type" value={vType} onChange={(e) => setVType(e.target.value)}>
+                  {Object.entries(goVehicleLabels).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+                </TextField>
+                <TextField size="small" label="Vehicle number" value={vNumber} onChange={(e) => setVNumber(e.target.value)} />
+                <Stack direction="row" spacing={1}><Button variant="contained" onClick={() => void saveVehicle()}>Save</Button><Button onClick={() => setEditVehicle(false)}>Cancel</Button></Stack>
+              </Stack>
+            )}
             <Divider sx={{ my: 1.5 }} />
+            <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+              <Typography>New request alert (sound + vibrate)</Typography>
+              <Switch checked={sound} onChange={(_, v) => { setSound(v); soundRef.current = v }} />
+            </Stack>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
               <Typography>Dark mode</Typography>
               <Switch checked={dark} onChange={onToggleMode} />
@@ -232,6 +279,12 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
               <Box><Typography>Notification sounds</Typography><Typography variant="body2" color="text.secondary">Ringing popup for new requests; mute also silences vibration</Typography></Box>
               <SoundToggle />
             </Stack>
+          </Paper>
+          {message && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setMessage('')}>{message}</Alert>}
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
+            <Typography variant="caption" color="text.secondary">HOW IT WORKS</Typography>
+            <Typography variant="body2" sx={{ mt: 0.5 }}>Go online on Home to see requests. The first driver to accept gets the job. Collect the fare in cash; the platform commission is shown under Earnings.</Typography>
+            <Typography variant="body2" sx={{ mt: 1 }}>Need help with an order? Contact ManzilFlow support through your onboarding email.</Typography>
           </Paper>
           <Button fullWidth color="error" variant="outlined" onClick={onSignOut}>Sign out</Button>
         </Box>
@@ -283,6 +336,7 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
       <Paper elevation={8} sx={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 560, zIndex: 1300 }}>
         <BottomNavigation showLabels value={tab} onChange={(_, v: number) => setTab(v)}>
           <BottomNavigationAction label="Home" icon={<HomeRoundedIcon />} />
+          <BottomNavigationAction label="Trips" icon={<HistoryRoundedIcon />} />
           <BottomNavigationAction label="Earnings" icon={<PaymentsRoundedIcon />} />
           <BottomNavigationAction label="Account" icon={<PersonRoundedIcon />} />
         </BottomNavigation>
