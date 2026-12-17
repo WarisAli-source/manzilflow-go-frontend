@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Accordion, AccordionDetails, AccordionSummary, Divider, LinearProgress, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
@@ -65,6 +65,7 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
   const onlineRef = useRef(false)
   const soundRef = useRef(true)
   const seenRef = useRef(0)
+  const [goal, setGoal] = useState(() => { try { return Number(localStorage.getItem('manzilgo.goal')) || 1000 } catch { return 1000 } })
   const [sound, setSound] = useState(true)
   const [editVehicle, setEditVehicle] = useState(false)
   const [vType, setVType] = useState('BIKE')
@@ -228,6 +229,13 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
                 <Stat label="Trips" value={String(today?.trips ?? 0)} />
                 <Stat label="Rating" value={profile?.rating ? `★ ${profile.rating.toFixed(1)}` : '–'} />
               </Stack>
+              <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
+                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>Daily goal · {money(today?.today ?? 0)} of {money(goal)}</Typography>
+                  <Button size="small" onClick={() => { const v = Number(window.prompt('Daily earning goal (₹)', String(goal))); if (v > 0) { setGoal(v); try { localStorage.setItem('manzilgo.goal', String(v)) } catch { /* ignore */ } } }}>Edit</Button>
+                </Stack>
+                <LinearProgress variant="determinate" value={Math.min(100, ((today?.today ?? 0) / goal) * 100)} sx={{ height: 8, borderRadius: 4 }} />
+              </Paper>
               {sharing && <Alert severity="info" sx={{ mb: 2 }}>{sharing}</Alert>}
               {message && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setMessage('')}>{message}</Alert>}
               {online && available.length === 0 && <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>Looking for requests near you…</Typography>}
@@ -284,6 +292,9 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
           <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
             <Typography variant="caption" color="text.secondary">HOW IT WORKS</Typography>
             <Typography variant="body2" sx={{ mt: 0.5 }}>Go online on Home to see requests. The first driver to accept gets the job. Collect the fare in cash; the platform commission is shown under Earnings.</Typography>
+            {[['How do I get paid?', 'Customers pay you cash. You keep the fare and pay the commission shown under Earnings (Commission due).'], ['What if I cannot complete a job?', 'Before pickup, tap "Can\'t do this job" and it goes back to other drivers. After pickup, call the customer.'], ['Why no requests?', 'Make sure you are online, location is allowed, and your vehicle type matches. Requests within about 15 km show up.']].map(([q, a]) => (
+              <Accordion key={q} disableGutters elevation={0} sx={{ bgcolor: 'transparent', '&:before': { display: 'none' } }}><AccordionSummary><Typography variant="body2" sx={{ fontWeight: 700 }}>{q}</Typography></AccordionSummary><AccordionDetails><Typography variant="body2" color="text.secondary">{a}</Typography></AccordionDetails></Accordion>
+            ))}
             <Typography variant="body2" sx={{ mt: 1 }}>Need help with an order? Contact ManzilFlow support through your onboarding email.</Typography>
           </Paper>
           <Button fullWidth color="error" variant="outlined" onClick={onSignOut}>Sign out</Button>
