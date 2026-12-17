@@ -5,6 +5,7 @@ import { api } from '../../api'
 import GoMap from '../../components/GoMap'
 import { goStatusLabels, money, type GoOrder } from '../../go'
 import { etaMinutes, initials, vehicleInfo } from './vehicles'
+import { useDriverPhoto } from './useDriverPhoto'
 
 const steps = ['Booked', 'Driver assigned', 'Picked up', 'Delivered']
 
@@ -15,6 +16,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState('')
   const order = orders.find((o) => o.id === selected) ?? orders[0]
+  const photo = useDriverPhoto(order?.id ?? 0, token, !!order?.driverName)
   if (!order) return null
 
   const index = order.status === 'REQUESTED' ? 0 : order.status === 'ASSIGNED' ? 1 : 2
@@ -61,7 +63,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
 
         {order.driverName && (
           <Stack direction="row" spacing={1.5} sx={{ mt: 2.5, p: 1.5, borderRadius: 2, bgcolor: 'action.hover', alignItems: 'center' }}>
-            <Avatar sx={{ bgcolor: 'primary.main', width: 48, height: 48 }}>{initials(order.driverName)}</Avatar>
+            <Avatar src={photo} sx={{ bgcolor: 'primary.main', width: 48, height: 48 }}>{initials(order.driverName)}</Avatar>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography sx={{ fontWeight: 700 }}>{order.driverName}</Typography>
               <Typography variant="body2" color="text.secondary">{order.driverRating ? `★ ${order.driverRating.toFixed(1)} (${order.driverRatingCount}) · ` : 'New driver · '}{vehicleInfo[order.vehicleType]?.label ?? order.vehicleType}{order.vehicleNumber ? ` · ${order.vehicleNumber}` : ''}{driverPin ? ' · live on map' : ''}</Typography>

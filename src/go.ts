@@ -35,7 +35,11 @@ export interface GoOrder {
   customerRating?: number | null
 }
 
-export interface GoEarnings { today: number; week: number; month: number; total: number; trips: number; averageRating?: number | null; ratings: number; recent: GoOrder[] }
+export interface GoSettlement { id: number; amount: number; reference?: string | null; note?: string | null; createdAt: string }
+export interface GoEarnings {
+  today: number; week: number; month: number; total: number; trips: number; averageRating?: number | null; ratings: number; recent: GoOrder[]
+  commission: number; net: number; settled: number; due: number; settlements: GoSettlement[]
+}
 
 export interface GoQuoteLine { vehicleType: string; distanceKm: number; fare: number }
 export interface GoFare { vehicleType: string; baseFare: number; perKm: number; minFare: number }
