@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Box, BottomNavigation, BottomNavigationAction, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Rating, Stack, Typography } from '@mui/material'
+import { Alert, Box, BottomNavigation, BottomNavigationAction, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Rating, Snackbar, Stack, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded'
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded'
@@ -10,6 +10,7 @@ import HomeTab, { type Prefill } from './go/HomeTab'
 import TrackingView from './go/TrackingView'
 import ActivityTab from './go/ActivityTab'
 import AccountTab from './go/AccountTab'
+import { playSound, type SoundKind } from '../sound'
 
 type Props = { token: string; phone: string; dark: boolean; onToggleMode: () => void; onSignOut: () => void }
 const live = (o: GoOrder) => o.status === 'REQUESTED' || o.status === 'ASSIGNED' || o.status === 'PICKED_UP'
@@ -22,11 +23,28 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   const [homeKey, setHomeKey] = useState(0)
   const [profile, setProfile] = useState<GoProfile | null>(null)
   const [ratePrompt, setRatePrompt] = useState<number | null>(null)
+  const [notice, setNotice] = useState('')
   const previous = useRef<GoOrder[]>([])
 
   const load = useCallback(async () => {
     try {
       const list = (await api.raw<GoOrder[]>('GET', '/go/orders', undefined, token)).slice().sort((a, b) => b.id - a.id)
+      // Status-change sounds + toast, diffed against the previous poll
+      // (skipped on first load so opening the app stays silent).
+      if (previous.current.length > 0) {
+        for (const order of list) {
+          const before = previous.current.find((o) => o.id === order.id)
+          if (!before || before.status === order.status) continue
+          const alerts: Partial<Record<GoOrder['status'], { sound: SoundKind; text: string }>> = {
+            ASSIGNED: { sound: 'assigned', text: `${order.driverName ?? 'A driver'} accepted your order #${order.id} and is heading to pickup.` },
+            PICKED_UP: { sound: 'pickup', text: `Order #${order.id} picked up — your parcel is on the way.` },
+            DELIVERED: { sound: 'delivered', text: `Order #${order.id} delivered.` },
+            CANCELLED: { sound: 'cancelled', text: `Order #${order.id} was cancelled.` },
+          }
+          const alert = alerts[order.status]
+          if (alert) { playSound(alert.sound); setNotice(alert.text) }
+        }
+      }
       const justDelivered = list.find((o) => o.status === 'DELIVERED' && !o.rating && previous.current.some((p) => p.id === o.id && live(p)))
       if (justDelivered) setRatePrompt(justDelivered.id)
       previous.current = list
@@ -71,7 +89,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
     <Box sx={{ maxWidth: 560, mx: 'auto', minHeight: '100dvh', pb: 10, position: 'relative' }}>
       {tab === 0 && (tracking
         ? <TrackingView orders={liveOrders} token={token} onChange={() => void load()} onBookAnother={() => { setPrefill(null); setHomeKey((k) => k + 1); setBooking(true) }} />
-        : <HomeTab key={homeKey} token={token} orders={orders} saved={profile?.places ?? []} prefill={prefill} hasLive={hasLive} onBackToLive={() => setBooking(false)} onPlaced={() => { setBooking(false); setPrefill(null); void load() }} />)}
+        : <HomeTab key={homeKey} token={token} orders={orders} saved={profile?.places ?? []} prefill={prefill} hasLive={hasLive} onBackToLive={() => setBooking(false)} onPlaced={() => { playSound('success'); setBooking(false); setPrefill(null); void load() }} />)}
       {tab === 1 && <ActivityTab orders={orders} token={token} onChange={() => void load()} onTrack={() => { setBooking(false); setTab(0) }} onRebook={rebook} />}
       {tab === 2 && <AccountTab phone={phone} orders={orders} profile={profile} token={token} onProfile={setProfile} onSavePlace={savePlace} onRemovePlace={removePlace} dark={dark} onToggleMode={onToggleMode} onSignOut={onSignOut} />}
 
@@ -88,6 +106,10 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
           <BottomNavigationAction label="Account" icon={<PersonRoundedIcon />} />
         </BottomNavigation>
       </Paper>
+
+      <Snackbar open={!!notice} autoHideDuration={6000} onClose={() => setNotice('')} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} sx={{ mb: 9 }}>
+        <Alert severity="info" variant="filled" onClose={() => setNotice('')} sx={{ width: '100%' }}>{notice}</Alert>
+      </Snackbar>
 
       <Dialog open={!!ratingOrder} onClose={() => setRatePrompt(null)} fullWidth maxWidth="xs">
         <DialogTitle>Delivered! How was it?</DialogTitle>
