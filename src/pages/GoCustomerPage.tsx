@@ -62,7 +62,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
 
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
-    const timer = window.setInterval(() => void load(), hasLive ? 4000 : 10000)
+    const timer = window.setInterval(() => { if (!document.hidden) void load() }, hasLive ? 4000 : 10000)
     return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [load, hasLive])
 
