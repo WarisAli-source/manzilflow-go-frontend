@@ -61,3 +61,16 @@ export interface GoProfile {
   phoneNumber: string; email?: string | null; fullName?: string | null; photoUrl?: string | null
   emergencyName?: string | null; emergencyPhone?: string | null; complete: boolean; places: GoPlace[]
 }
+
+export type AvailableJob = {
+  id: number; vehicleType: string; pickupAddress: string; pickupLat: number; pickupLng: number
+  dropAddress: string; dropLat: number; dropLng: number; itemDescription: string | null
+  distanceKm: number; fare: number; youEarn: number; pickupDistanceKm: number | null
+  paymentMode: string; createdAt: string
+}
+
+export type DriverProfile = {
+  id: number; name: string; phone: string; email: string | null; vehicleType: string | null
+  vehicleNumber: string | null; independent: boolean; online: boolean
+  rating: number | null; ratingCount: number; trips: number
+}
