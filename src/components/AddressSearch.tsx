@@ -3,12 +3,12 @@ import { Alert, CircularProgress, InputAdornment, List, ListItemButton, ListItem
 
 import { searchPlaces, type PlaceResult } from '../places'
 
-type Props = { label: string; value: string; onChange: (value: string) => void; onPick: (place: PlaceResult) => void }
+type Props = { label: string; value: string; onChange: (value: string) => void; onPick: (place: PlaceResult) => void; dotColor?: string; onFocus?: () => void }
 
 const DEBOUNCE_MS = 500
 
 /** Address box that suggests places while the user types (debounced, so the free OpenStreetMap service is not flooded). */
-export default function AddressSearch({ label, value, onChange, onPick }: Props) {
+export default function AddressSearch({ label, value, onChange, onPick, dotColor, onFocus }: Props) {
   const [results, setResults] = useState<PlaceResult[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -50,9 +50,12 @@ export default function AddressSearch({ label, value, onChange, onPick }: Props)
     <Stack spacing={1}>
       <TextField
         fullWidth label={label} value={value} autoComplete="off"
-        onChange={(e) => typed(e.target.value)}
+        onChange={(e) => typed(e.target.value)} onFocus={onFocus}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); window.clearTimeout(timer.current); if (value.trim().length >= 3) run(value.trim()) } }}
-        slotProps={{ input: { endAdornment: busy ? <InputAdornment position="end"><CircularProgress size={18} /></InputAdornment> : undefined } }}
+        slotProps={{ input: {
+          startAdornment: dotColor ? <InputAdornment position="start"><span style={{ width: 10, height: 10, borderRadius: '50%', background: dotColor, display: 'inline-block' }} /></InputAdornment> : undefined,
+          endAdornment: busy ? <InputAdornment position="end"><CircularProgress size={18} /></InputAdornment> : undefined,
+        } }}
       />
       {error && <Alert severity="info">{error}</Alert>}
       {results.length > 0 && (
