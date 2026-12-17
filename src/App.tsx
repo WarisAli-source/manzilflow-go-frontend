@@ -1,9 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { AppBar, Box, Button, CssBaseline, IconButton, Toolbar, Tooltip, Typography } from '@mui/material'
+import { Box, CssBaseline, IconButton, Tooltip } from '@mui/material'
 import { ThemeProvider, createTheme, type PaletteMode } from '@mui/material/styles'
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded'
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded'
-import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded'
 import { api, setUnauthorizedHandler } from './api'
 import type { AuthUser, CustomerAuthUser } from './types'
 import CustomerAuthScreen from './components/CustomerAuthScreen'
@@ -102,20 +101,12 @@ export default function App() {
   } else if (driver) {
     content = (
       <>
-        <AppBar position="static" color="default" elevation={0}>
-          <Toolbar sx={{ gap: 1 }}>
-            <LocalShippingRoundedIcon />
-            <Typography sx={{ fontWeight: 800, flex: 1 }}>ManzilFlow Go · Driver</Typography>
-            <Typography variant="body2" color="text.secondary">{driver.firstName} {driver.lastName}</Typography>
-            <Button size="small" onClick={() => void driverSignOut()}>Sign out</Button>
-          </Toolbar>
-        </AppBar>
         {driver.mustChangePassword && (
           <ForcePasswordDialog token={driver.accessToken} onDone={() => { const updated = { ...driver, mustChangePassword: false }; write(DRIVER_KEY, updated); setDriver(updated) }} />
         )}
-        <Box sx={{ maxWidth: 760, mx: 'auto', p: 2 }}>
-          <Suspense fallback={<Box sx={{ p: 4 }}>Loading your jobs…</Box>}><GoDriverPage user={driver} /></Suspense>
-        </Box>
+        <Suspense fallback={<Box sx={{ p: 4 }}>Loading ManzilFlow Go…</Box>}>
+          <GoDriverPage user={driver} dark={mode === 'dark'} onToggleMode={toggleMode} onSignOut={() => void driverSignOut()} />
+        </Suspense>
       </>
     )
   } else if (asDriver) {
@@ -139,7 +130,7 @@ export default function App() {
       <CssBaseline />
       {!customer && !driver && <RoleSwitch driver={asDriver} onChange={(value) => { setApplying(false); openDriver(value) }} />}
       {content}
-      {!customer && (driver || asDriver) && (
+      {!customer && !driver && asDriver && (
         <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
           <IconButton onClick={toggleMode} aria-label="Toggle colour mode" sx={{ position: 'fixed', right: 12, bottom: 12, bgcolor: 'background.paper', boxShadow: 3 }}>
             {mode === 'light' ? <DarkModeRoundedIcon /> : <LightModeRoundedIcon />}
