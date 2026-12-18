@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material'
-import GoMap from '../../components/GoMap'
+import { compressImage } from '../../imageCompress'
+import GoMap from '../../components/LazyGoMap'
 import { api } from '../../api'
 import { goStatusLabels, goVehicleLabels, money, type GoOrder } from '../../go'
 import { playSound } from '../../sound'
@@ -11,6 +12,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [proof, setProof] = useState('')
 
   async function act(path: string, body?: unknown, kind?: 'pickup' | 'delivered') {
     setError(''); setBusy(true)
@@ -49,6 +51,17 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
           <Button size="small" variant="outlined" href={`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`} target="_blank" rel="noreferrer">Navigate</Button>
         </Stack>
         {toPickup && <Button fullWidth size="large" variant="contained" disabled={busy} onClick={() => void act(`/go/driver/jobs/${job.id}/pickup`, {}, 'pickup')}>Picked up the parcel</Button>}
+        {job.status === 'PICKED_UP' && (
+          <Button component="label" fullWidth variant="outlined" sx={{ mb: 1 }} disabled={busy}>
+            {proof || 'Take proof-of-delivery photo (optional)'}
+            <input hidden type="file" accept="image/*" capture="environment" onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (!file) return
+              setBusy(true); setError('')
+              compressImage(file).then((small) => api.upload(`/go/driver/jobs/${job.id}/proof`, small, token)).then(() => setProof('Photo uploaded ✓')).catch((err) => setError(err instanceof Error ? err.message : 'Upload failed')).finally(() => setBusy(false))
+            }} />
+          </Button>
+        )}
         {job.status === 'PICKED_UP' && (
           <Stack direction="row" spacing={1}>
             <TextField size="small" fullWidth label="Receiver's 6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />

@@ -1,8 +1,10 @@
+import { formatDateTime } from '../../utils'
 import { useState } from 'react'
-import { Alert, Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Avatar, Box, Button, Chip, IconButton, LinearProgress, Paper, Stack, Typography } from '@mui/material'
 import CallRoundedIcon from '@mui/icons-material/CallRounded'
 import { api } from '../../api'
-import GoMap from '../../components/GoMap'
+import { ConfirmDialog } from '../../ui'
+import GoMap from '../../components/LazyGoMap'
 import { goStatusLabels, money, type GoOrder } from '../../go'
 import { etaMinutes, initials, vehicleInfo } from './vehicles'
 import { useDriverPhoto } from './useDriverPhoto'
@@ -22,7 +24,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
 
   const index = order.status === 'REQUESTED' ? 0 : order.status === 'ASSIGNED' ? 1 : 2
   const driverPin = order.driverLat != null && order.driverLng != null ? { lat: order.driverLat, lng: order.driverLng } : null
-  const headline = order.status === 'REQUESTED' ? 'Finding a driver near you…' : order.status === 'ASSIGNED' ? `${order.driverName ?? 'Your driver'} is on the way to pickup` : 'Your parcel is on the way'
+  const headline = order.status === 'REQUESTED' && order.scheduledFor ? `Scheduled for ${formatDateTime(order.scheduledFor)}` : order.status === 'REQUESTED' ? 'Finding a driver near you…' : order.status === 'ASSIGNED' ? `${order.driverName ?? 'Your driver'} is on the way to pickup` : 'Your parcel is on the way'
   const sub = order.status === 'REQUESTED' ? 'This usually takes a few minutes. You can leave this screen open, it updates by itself.' : order.status === 'ASSIGNED' ? 'Keep your parcel ready. Share the delivery code only at handover.' : `Heading to the drop point · about ${etaMinutes(order.vehicleType, order.distanceKm)} min trip`
   const canCancel = order.status === 'REQUESTED' || order.status === 'ASSIGNED'
   const Icon = vehicleInfo[order.vehicleType]?.Icon
@@ -109,11 +111,9 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
         </Stack>
       </Paper>
 
-      <Dialog open={confirm} onClose={() => setConfirm(false)}>
-        <DialogTitle>Cancel this delivery?</DialogTitle>
-        <DialogContent><Typography>{order.status === 'ASSIGNED' ? 'A driver is already on the way. ' : ''}You can book again at any time.</Typography></DialogContent>
-        <DialogActions><Button onClick={() => setConfirm(false)}>Keep order</Button><Button color="error" onClick={() => void cancel()}>Cancel order</Button></DialogActions>
-      </Dialog>
+      <ConfirmDialog open={confirm} title="Cancel this delivery?" danger confirmLabel="Cancel order" cancelLabel="Keep order"
+        message={`${order.status === 'ASSIGNED' ? 'A driver is already on the way, so a ₹20 cancellation fee applies. ' : ''}You can book again at any time.`}
+        onConfirm={() => void cancel()} onClose={() => setConfirm(false)} />
     </Box>
   )
 }

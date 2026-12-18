@@ -1,3 +1,4 @@
+import { useGoEvents } from '../useGoEvents'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, BottomNavigation, BottomNavigationAction, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Rating, Snackbar, Stack, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
@@ -23,6 +24,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   const [homeKey, setHomeKey] = useState(0)
   const [profile, setProfile] = useState<GoProfile | null>(null)
   const [ratePrompt, setRatePrompt] = useState<number | null>(null)
+  const [tipped, setTipped] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
   const previous = useRef<GoOrder[]>([])
 
@@ -60,9 +62,11 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   const liveOrders = useMemo(() => orders.filter(live), [orders])
   const hasLive = liveOrders.length > 0
 
+  useGoEvents(token, () => { if (!document.hidden) void load() })
+
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
-    const timer = window.setInterval(() => { if (!document.hidden) void load() }, hasLive ? 4000 : 10000)
+    const timer = window.setInterval(() => { if (!document.hidden) void load() }, hasLive ? 4000 : 30000)
     return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [load, hasLive])
 
@@ -78,7 +82,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   }
   async function rate(id: number, value: number) {
     try { await api.raw('POST', `/go/orders/${id}/rating`, { rating: value }, token) } catch { /* ignore */ }
-    setRatePrompt(null); void load()
+    void load()
   }
 
   const tracking = hasLive && !booking
@@ -115,9 +119,16 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
         <DialogTitle>Delivered! How was it?</DialogTitle>
         <DialogContent sx={{ textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 1 }}>Rate {ratingOrder?.driverName ?? 'your driver'} for order #{ratingOrder?.id}</Typography>
-          <Rating size="large" onChange={(_, value) => ratingOrder && value && void rate(ratingOrder.id, value)} />
+          <Rating size="large" value={ratingOrder?.rating ?? null} readOnly={!!ratingOrder?.rating} onChange={(_, value) => ratingOrder && value && void rate(ratingOrder.id, value)} />
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2, mb: 1 }}>Add a tip for your driver</Typography>
+          <Stack direction="row" spacing={1} sx={{ justifyContent: 'center' }}>
+            {[10, 20, 50].map((amount) => (
+              <Button key={amount} size="small" variant={tipped === amount ? 'contained' : 'outlined'} disabled={tipped !== null}
+                onClick={() => { if (ratingOrder) void api.raw('POST', `/go/orders/${ratingOrder.id}/tip`, { amount }, token).then(() => setTipped(amount)).catch(() => undefined) }}>₹{amount}</Button>
+            ))}
+          </Stack>
         </DialogContent>
-        <DialogActions><Button onClick={() => setRatePrompt(null)}>Maybe later</Button></DialogActions>
+        <DialogActions><Button onClick={() => { setRatePrompt(null); setTipped(null) }}>{ratingOrder?.rating ? 'Done' : 'Maybe later'}</Button></DialogActions>
       </Dialog>
     </Box>
   )

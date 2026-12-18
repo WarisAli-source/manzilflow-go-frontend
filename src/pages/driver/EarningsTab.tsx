@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { api } from '../../api'
 import { money, type GoEarnings } from '../../go'
 import { formatDateTime } from '../../utils'
+import { ErrorState, LoadingBlock, useAsync } from '../../ui'
 
 export default function EarningsTab({ token }: { token: string }) {
-  const [data, setData] = useState<GoEarnings | null>(null)
-  const load = useCallback(() => { api.raw<GoEarnings>('GET', '/go/driver/earnings', undefined, token).then(setData).catch(() => undefined) }, [token])
-  useEffect(() => { const t = window.setTimeout(load, 0); return () => window.clearTimeout(t) }, [load])
-  if (!data) return <Typography color="text.secondary">Loading earnings…</Typography>
+  const { data, error, reload } = useAsync(() => api.raw<GoEarnings>('GET', '/go/driver/earnings', undefined, token), [token])
+  if (error && !data) return <ErrorState message={error} onRetry={reload} />
+  if (!data) return <LoadingBlock label="Loading earnings…" />
   const stats: [string, string][] = [['Today', money(data.today)], ['This week', money(data.week)], ['This month', money(data.month)], ['All time', money(data.total)], ['Commission', money(data.commission)], ['Your net', money(data.net)], ['Commission due', money(data.due)], ['Trips', String(data.trips)], ['Your rating', data.averageRating ? `★ ${data.averageRating.toFixed(1)} (${data.ratings})` : 'No ratings yet']]
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(); date.setDate(date.getDate() - (6 - i))

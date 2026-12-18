@@ -2,6 +2,8 @@ export type GoStatus = 'REQUESTED' | 'ASSIGNED' | 'PICKED_UP' | 'DELIVERED' | 'C
 
 export interface GoOrder {
   id: number
+  scheduledFor?: string | null
+  discount?: number
   status: GoStatus
   vehicleType: string
   pickupAddress: string
@@ -41,7 +43,7 @@ export interface GoEarnings {
   commission: number; net: number; settled: number; due: number; settlements: GoSettlement[]
 }
 
-export interface GoQuoteLine { vehicleType: string; distanceKm: number; fare: number }
+export interface GoQuoteLine { vehicleType: string; distanceKm: number; fare: number; surge: number }
 export interface GoFare { vehicleType: string; baseFare: number; perKm: number; minFare: number }
 export interface GoDriverOption { id: number; name: string; phoneNumber: string; company: string }
 
