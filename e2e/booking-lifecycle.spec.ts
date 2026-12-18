@@ -8,7 +8,7 @@ test('customer books a delivery, driver accepts, picks up and delivers it', asyn
 
   await context.grantPermissions(['geolocation'])
   await context.setGeolocation({ latitude: 26.8467, longitude: 80.9462 })
-  await page.addInitScript((session) => localStorage.setItem('manzilgo.customer', JSON.stringify(session)), customer)
+  await page.addInitScript((session) => { if (location.pathname !== '/driver') localStorage.setItem('manzilgo.customer', JSON.stringify(session)) }, customer)
 
   await page.route('**/nominatim.openstreetmap.org/reverse**', (route) => route.fulfill({ json: { display_name: 'Hazratganj, Lucknow' } }))
   await page.route('**/nominatim.openstreetmap.org/search**', (route) => route.fulfill({ json: [{ display_name: 'Gomti Nagar, Lucknow', lat: '26.8560', lon: '80.9900' }] }))
