@@ -30,6 +30,8 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   const [item, setItem] = useState('')
   const [receiverName, setReceiverName] = useState('')
   const [receiverPhone, setReceiverPhone] = useState('')
+  const [promo, setPromo] = useState('')
+  const [promoNote, setPromoNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [locating, setLocating] = useState(false)
@@ -92,7 +94,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
     try {
       await api.raw('POST', '/go/orders', {
         vehicleType: vehicle, pickupAddress: pickupText, pickupLat: pickup.lat, pickupLng: pickup.lng,
-        dropAddress: dropText, dropLat: drop.lat, dropLng: drop.lng, itemDescription: item || undefined, receiverName: receiverName.trim(), receiverPhone: receiverPhone.trim(),
+        dropAddress: dropText, dropLat: drop.lat, dropLng: drop.lng, itemDescription: item || undefined, receiverName: receiverName.trim(), receiverPhone: receiverPhone.trim(), promoCode: promo.trim() || undefined,
       }, token)
       onPlaced()
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not place the order') } finally { setBusy(false) }
@@ -176,6 +178,14 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
             <Stack spacing={1.5}>
               <TextField label="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} />
               <TextField label="Receiver phone" type="tel" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} />
+              <Stack direction="row" spacing={1}>
+                <TextField fullWidth size="small" label="Promo code (optional)" value={promo} onChange={(e) => { setPromo(e.target.value.toUpperCase()); setPromoNote('') }}
+                  helperText={promoNote} />
+                <Button variant="outlined" disabled={!promo.trim()} onClick={() => {
+                  api.raw<{ percentOff: number; maxDiscount: number }>('GET', `/go/promo/${encodeURIComponent(promo.trim())}`, undefined, token)
+                    .then((p) => setPromoNote(`${p.percentOff}% off, up to ₹${p.maxDiscount}`)).catch((e) => setPromoNote(e instanceof Error ? e.message : 'Invalid code'))
+                }}>Apply</Button>
+              </Stack>
             </Stack>
 
             <Stack direction="row" spacing={1.5} sx={{ mt: 2, p: 1.5, borderRadius: 2, bgcolor: 'action.hover', alignItems: 'center' }}>
