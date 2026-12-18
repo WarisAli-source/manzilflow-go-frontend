@@ -32,7 +32,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
 
   return (
     <Box>
-      <GoMap pickup={{ lat: job.pickupLat, lng: job.pickupLng }} drop={{ lat: job.dropLat, lng: job.dropLng }} driver={driver} height={260} />
+      <GoMap pickup={{ lat: job.pickupLat, lng: job.pickupLng }} drop={{ lat: job.dropLat, lng: job.dropLng }} stops={(job.stops ?? []).map((stop) => ({ lat: stop.latitude, lng: stop.longitude }))} driver={driver} height={260} />
       <Paper elevation={6} sx={{ mt: -3, position: 'relative', borderRadius: '24px 24px 0 0', p: 2.5 }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 800 }}>{toPickup ? 'Head to pickup' : 'Deliver the parcel'}</Typography>
@@ -41,6 +41,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
         {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
         <Typography variant="caption" color="text.secondary">PICKUP</Typography>
         <Typography sx={{ mb: 1, fontWeight: toPickup ? 700 : 400 }}>{job.pickupAddress}</Typography>
+        {(job.stops ?? []).map((stop, index) => <Box key={index}><Typography variant="caption" color="text.secondary">STOP {index + 1}</Typography><Typography sx={{ mb: 1 }}>{stop.address}</Typography></Box>)}
         <Typography variant="caption" color="text.secondary">DROP</Typography>
         <Typography sx={{ mb: 1, fontWeight: toPickup ? 400 : 700 }}>{job.dropAddress}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
