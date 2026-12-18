@@ -26,6 +26,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Install Playwright
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run booking-to-delivery browser test
+        run: npx playwright test
 
   backend-health:
     if: github.event_name == 'workflow_dispatch'
