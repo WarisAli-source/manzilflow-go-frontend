@@ -32,6 +32,11 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   const [receiverPhone, setReceiverPhone] = useState('')
   const [promo, setPromo] = useState('')
   const [when, setWhen] = useState('')
+  const [clock, setClock] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 20000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [promoNote, setPromoNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -91,14 +96,14 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
   }
-  const minWhen = localInput(new Date(Date.now() + 31 * 60000))
-  const maxWhen = localInput(new Date(Date.now() + 7 * 24 * 3600000 - 60000))
-  const whenTooSoon = !!when && new Date(when).getTime() < Date.now() + 30 * 60000
+  const minWhen = localInput(new Date(clock + 31 * 60000))
+  const maxWhen = localInput(new Date(clock + 7 * 24 * 3600000 - 60000))
+  const whenTooSoon = !!when && new Date(when).getTime() < clock + 30 * 60000
   const whenLabel = when ? new Date(when).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''
 
   async function book() {
     setError('')
-    if (whenTooSoon) { setError('Pick a time at least 30 minutes from now, or clear it to book now.'); return }
+    if (when && new Date(when).getTime() < Date.now() + 30 * 60000) { setError('Pick a time at least 30 minutes from now, or clear it to book now.'); return }
     if (!pickup || !drop) { setError('Set pickup and drop first.'); return }
     if (!receiverName.trim() || receiverPhone.replace(/\D/g, '').length < 10) { setError('Enter the receiver name and a valid 10 digit phone number.'); return }
     setBusy(true)
