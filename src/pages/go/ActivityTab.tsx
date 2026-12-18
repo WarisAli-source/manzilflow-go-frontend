@@ -3,6 +3,7 @@ import { Box, Button, Card, CardActionArea, Chip, Dialog, DialogContent, DialogT
 import { api } from '../../api'
 import { goStatusLabels, money, type GoOrder } from '../../go'
 import { formatDateTime } from '../../utils'
+import ReceiptExtras from './ReceiptExtras'
 import { splitAddress, vehicleInfo } from './vehicles'
 
 type Props = { orders: GoOrder[]; token: string; onChange: () => void; onTrack: () => void; onRebook: (order: GoOrder) => void }
@@ -75,6 +76,7 @@ export default function ActivityTab({ orders, token, onChange, onTrack, onRebook
                     <Rating value={open.rating ?? null} readOnly={!!open.rating} onChange={(_, value) => value && void rate(open, value)} />
                   </Stack>
                 )}
+                <ReceiptExtras order={open} token={token} />
                 <Button variant="contained" onClick={() => { setOpenId(null); onRebook(open) }}>Book this route again</Button>
               </Stack>
             </DialogContent>
