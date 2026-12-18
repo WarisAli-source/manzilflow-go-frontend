@@ -5,6 +5,7 @@ import GoMap from '../../components/LazyGoMap'
 import { api } from '../../api'
 import { goStatusLabels, goVehicleLabels, money, type GoOrder } from '../../go'
 import { playSound } from '../../sound'
+import GoChatPanel from '../../components/GoChatPanel'
 
 type Props = { job: GoOrder; token: string; onChange: () => void; onDelivered?: (jobId: number) => void }
 
@@ -62,6 +63,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
             }} />
           </Button>
         )}
+        <GoChatPanel orderId={job.id} token={token} role="driver" />
         {job.status === 'PICKED_UP' && (
           <Stack direction="row" spacing={1}>
             <TextField size="small" fullWidth label="Receiver's 6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
