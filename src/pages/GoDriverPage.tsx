@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Accordion, AccordionDetails, AccordionSummary, Divider, LinearProgress, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Accordion, AccordionDetails, AccordionSummary, Divider, LinearProgress, MenuItem, Skeleton, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
@@ -65,6 +65,8 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
   const onlineRef = useRef(false)
   const soundRef = useRef(true)
   const seenRef = useRef(0)
+  const lastSentRef = useRef(0)
+  const [loaded, setLoaded] = useState(false)
   const [goal, setGoal] = useState(() => { try { return Number(localStorage.getItem('manzilgo.goal')) || 1000 } catch { return 1000 } })
   const [sound, setSound] = useState(true)
   const [editVehicle, setEditVehicle] = useState(false)
@@ -115,6 +117,7 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
       onlineRef.current = p.online
       setProfile(p)
     } catch { /* ignore */ }
+    setLoaded(true)
   }, [token])
 
   const loadToday = useCallback(() => { api.raw<GoEarnings>('GET', '/go/driver/earnings', undefined, token).then(setToday).catch(() => undefined) }, [token])
@@ -132,6 +135,8 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
       (position) => {
         coordsRef.current = { latitude: position.coords.latitude, longitude: position.coords.longitude }
         setSharing('')
+        if (Date.now() - lastSentRef.current < 8000) return
+        lastSentRef.current = Date.now()
         for (const job of jobsRef.current) {
           api.raw('POST', `/go/driver/jobs/${job.id}/location`, coordsRef.current, token).catch(() => undefined)
         }
@@ -238,7 +243,8 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
               </Paper>
               {sharing && <Alert severity="info" sx={{ mb: 2 }}>{sharing}</Alert>}
               {message && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setMessage('')}>{message}</Alert>}
-              {online && available.length === 0 && <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>Looking for requests near you…</Typography>}
+              {!loaded && <Skeleton variant="rounded" height={120} sx={{ mb: 2 }} />}
+              {loaded && online && available.length === 0 && <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>Looking for requests near you…</Typography>}
               {online && available.map((job) => <RequestCard key={job.id} job={job} busy={busy} onAccept={() => void accept(job)} />)}
             </>
           )}

@@ -1,3 +1,4 @@
+import { compressImage } from '../imageCompress'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Alert, Box, Button, Chip, MenuItem, Stack, Step, StepLabel, Stepper, Tab, Tabs, TextField, Typography } from '@mui/material'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
@@ -102,7 +103,7 @@ function Wizard({ token, app, onChange, onSignOut }: { token: string; app: Drive
   async function upload(type: string, file: File | undefined) {
     if (!file) return
     setError(''); setUploading(type)
-    try { onChange(await driverApply.upload(token, type, file)) } catch (e) { setError(e instanceof Error ? e.message : 'Upload failed') } finally { setUploading('') }
+    try { onChange(await driverApply.upload(token, type, await compressImage(file))) } catch (e) { setError(e instanceof Error ? e.message : 'Upload failed') } finally { setUploading('') }
   }
   async function submit() {
     setError(''); setBusy(true)

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material'
-import GoMap from '../../components/GoMap'
+import { compressImage } from '../../imageCompress'
+import GoMap from '../../components/LazyGoMap'
 import { api } from '../../api'
 import { goStatusLabels, goVehicleLabels, money, type GoOrder } from '../../go'
 import { playSound } from '../../sound'
@@ -57,7 +58,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
               const file = e.target.files?.[0]
               if (!file) return
               setBusy(true); setError('')
-              api.upload(`/go/driver/jobs/${job.id}/proof`, file, token).then(() => setProof('Photo uploaded ✓')).catch((err) => setError(err instanceof Error ? err.message : 'Upload failed')).finally(() => setBusy(false))
+              compressImage(file).then((small) => api.upload(`/go/driver/jobs/${job.id}/proof`, small, token)).then(() => setProof('Photo uploaded ✓')).catch((err) => setError(err instanceof Error ? err.message : 'Upload failed')).finally(() => setBusy(false))
             }} />
           </Button>
         )}
