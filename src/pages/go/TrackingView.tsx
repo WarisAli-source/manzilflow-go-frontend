@@ -10,6 +10,7 @@ import { goStatusLabels, money, type GoOrder } from '../../go'
 import { etaMinutes, initials, vehicleInfo } from './vehicles'
 import { useDriverPhoto } from './useDriverPhoto'
 import { playSound } from '../../sound'
+import GoChatPanel from '../../components/GoChatPanel'
 
 const steps = ['Booked', 'Driver assigned', 'Picked up', 'Delivered']
 
@@ -76,6 +77,8 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
             {order.driverPhone && <IconButton component="a" href={`tel:${order.driverPhone}`} color="primary" aria-label="Call driver" sx={{ bgcolor: 'background.paper' }}><CallRoundedIcon /></IconButton>}
           </Stack>
         )}
+
+        {order.driverName && order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && <GoChatPanel orderId={order.id} token={token} role="customer" />}
 
         {order.deliveryCode && (
           <Box sx={{ mt: 2, p: 2, borderRadius: 2, border: 1, borderColor: 'divider', textAlign: 'center' }}>
