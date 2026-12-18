@@ -21,6 +21,7 @@ export type SoundKind =
   | 'delivered'
   | 'cancelled'
   | 'statusChange'
+  | 'nearby'
 
 const MUTE_KEY = 'manzilgo.soundMuted'
 const MUTE_EVENT = 'manzilgo:sound-muted-changed'
@@ -192,6 +193,16 @@ const TONES: Record<SoundKind, { notes: Note[]; vibration?: number[] }> = {
       { freq: 261.63, at: 0.32, length: 0.32, type: 'triangle', gain: 0.14 },
     ],
     vibration: [200, 100, 200],
+  },
+  nearby: {
+    vibration: [250, 120, 250, 120, 250],
+    notes: [
+      { freq: 784, at: 0, length: 0.18, gain: 0.3, type: 'triangle' },
+      { freq: 988, at: 0.2, length: 0.18, gain: 0.3, type: 'triangle' },
+      { freq: 1319, at: 0.4, length: 0.18, gain: 0.3, type: 'triangle' },
+      { freq: 988, at: 0.7, length: 0.18, gain: 0.3, type: 'triangle' },
+      { freq: 1319, at: 0.9, length: 0.35, gain: 0.3, type: 'triangle' },
+    ],
   },
   statusChange: {
     notes: [
