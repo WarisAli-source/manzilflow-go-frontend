@@ -77,6 +77,6 @@ test('customer books a delivery, driver accepts, picks up and delivers it', asyn
   await page.getByRole('button', { name: 'Picked up the parcel' }).click()
   await page.getByLabel("Receiver's 6-digit code").fill('123456')
   await page.getByRole('button', { name: 'Deliver' }).click()
-  await expect(page.getByText('You're online')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText("You're online")).toBeVisible({ timeout: 15_000 })
   expect(order?.status).toBe('DELIVERED')
 })
