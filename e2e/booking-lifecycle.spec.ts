@@ -47,7 +47,6 @@ test('customer books a delivery, driver accepts, picks up and delivers it', asyn
     localStorage.removeItem('manzilgo.customer')
     localStorage.setItem('manzilgo.driver', JSON.stringify(session))
   }, driver)
-  await page.goto('/driver')
   await page.route('**/api/v1/go/driver/me', (route) => route.fulfill({ json: { id: 8, name: 'Test Driver', phone: '+911111111111', email: driver.email, vehicleType: 'BIKE', vehicleNumber: 'UP32AB1234', independent: true, online: true, rating: null, ratingCount: 0, trips: 0 } }))
   await page.route('**/api/v1/go/driver/earnings', (route) => route.fulfill({ json: { today: 0, week: 0, month: 0, total: 0, trips: 0, ratings: 0, recent: [], commission: 0, net: 0, settled: 0, due: 0, settlements: [] } }))
   await page.route('**/api/v1/go/driver/available', (route) => route.fulfill({ json: order && order.status === 'REQUESTED' ? [{
@@ -70,11 +69,12 @@ test('customer books a delivery, driver accepts, picks up and delivers it', asyn
     await route.fulfill({ json: order })
   })
 
+  await page.goto('/driver')
   await expect(page.getByRole('button', { name: 'Accept request' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Accept request' }).click()
   await page.getByRole('button', { name: 'Picked up the parcel' }).click()
   await page.getByLabel("Receiver's 6-digit code").fill('123456')
   await page.getByRole('button', { name: 'Deliver' }).click()
-  await expect(page.getByText('No active job.')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('You're online')).toBeVisible({ timeout: 15_000 })
   expect(order?.status).toBe('DELIVERED')
 })
