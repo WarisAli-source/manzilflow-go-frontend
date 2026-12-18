@@ -1,3 +1,4 @@
+import { useGoEvents } from '../useGoEvents'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Accordion, AccordionDetails, AccordionSummary, Divider, LinearProgress, MenuItem, Skeleton, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
@@ -122,9 +123,11 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
 
   const loadToday = useCallback(() => { api.raw<GoEarnings>('GET', '/go/driver/earnings', undefined, token).then(setToday).catch(() => undefined) }, [token])
 
+  useGoEvents(token, () => { if (!document.hidden) void loadAll() })
+
   useEffect(() => {
     const first = window.setTimeout(() => { void loadProfile().then(() => loadAll()); loadToday() }, 0)
-    const timer = window.setInterval(() => { if (!document.hidden) void loadAll() }, 5000)
+    const timer = window.setInterval(() => { if (!document.hidden) void loadAll() }, 10000)
     return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [loadAll, loadProfile, loadToday])
 

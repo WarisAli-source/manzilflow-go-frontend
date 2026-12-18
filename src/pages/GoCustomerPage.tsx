@@ -1,3 +1,4 @@
+import { useGoEvents } from '../useGoEvents'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, BottomNavigation, BottomNavigationAction, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Rating, Snackbar, Stack, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
@@ -61,9 +62,11 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   const liveOrders = useMemo(() => orders.filter(live), [orders])
   const hasLive = liveOrders.length > 0
 
+  useGoEvents(token, () => { if (!document.hidden) void load() })
+
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
-    const timer = window.setInterval(() => { if (!document.hidden) void load() }, hasLive ? 4000 : 10000)
+    const timer = window.setInterval(() => { if (!document.hidden) void load() }, hasLive ? 4000 : 30000)
     return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [load, hasLive])
 

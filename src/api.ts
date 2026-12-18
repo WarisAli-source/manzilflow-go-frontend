@@ -168,6 +168,8 @@ function jsonBody(value: unknown): string {
   return JSON.stringify(value)
 }
 
+export const eventsEndpoint = () => ({ url: `${API_BASE_URL}${API_PREFIX}/go/events` })
+
 export const api = {
   login: (body: LoginRequest) =>
     request<LoginChallenge>('/auth/login', { method: 'POST', body: jsonBody(body) }),
