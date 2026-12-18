@@ -12,7 +12,7 @@ import TrackingView from './go/TrackingView'
 import ActivityTab from './go/ActivityTab'
 import AccountTab from './go/AccountTab'
 import { distanceKm, NEAR_DROP_KM } from '../geo'
-import { playSound, vibrate, type SoundKind } from '../sound'
+import { audioReady, isSoundMuted, playSound, unlockAudio, type SoundKind } from '../sound'
 
 type Props = { token: string; phone: string; dark: boolean; onToggleMode: () => void; onSignOut: () => void }
 const live = (o: GoOrder) => o.status === 'REQUESTED' || o.status === 'ASSIGNED' || o.status === 'PICKED_UP'
@@ -27,6 +27,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   const [ratePrompt, setRatePrompt] = useState<number | null>(null)
   const [tipped, setTipped] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
+  const [soundLocked, setSoundLocked] = useState(false)
   const nearAlerted = useRef<Set<number>>(new Set())
   const previous = useRef<GoOrder[]>([])
 
@@ -54,8 +55,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
         if (order.status !== 'PICKED_UP' || order.driverLat == null || order.driverLng == null || nearAlerted.current.has(order.id)) continue
         if (distanceKm(order.driverLat, order.driverLng, order.dropLat, order.dropLng) <= NEAR_DROP_KM) {
           nearAlerted.current.add(order.id)
-          playSound('statusChange')
-          vibrate([200, 100, 200])
+          playSound('nearby')
           setNotice(`Your parcel for order #${order.id} is almost there. Keep the delivery code ready.`)
         }
       }
@@ -73,6 +73,14 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
 
   const liveOrders = useMemo(() => orders.filter(live), [orders])
   const hasLive = liveOrders.length > 0
+  useEffect(() => {
+    if (!hasLive) return
+    // Browsers keep sound blocked until the page has had a tap; tell the customer so they do not miss alerts.
+    const check = () => setSoundLocked(!isSoundMuted() && !audioReady())
+    const first = window.setTimeout(check, 0)
+    const timer = window.setInterval(check, 3000)
+    return () => { window.clearTimeout(first); window.clearInterval(timer) }
+  }, [hasLive])
 
   useGoEvents(token, () => { if (!document.hidden) void load() })
 
@@ -123,6 +131,12 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
         </BottomNavigation>
       </Paper>
 
+      {hasLive && soundLocked && (
+        <Alert severity="warning" sx={{ position: 'fixed', top: 8, left: 8, right: 8, zIndex: 1400, maxWidth: 560, mx: 'auto' }}
+          action={<Button color="inherit" size="small" onClick={() => { void unlockAudio().then((ok) => { if (ok) { playSound('success'); setSoundLocked(false) } }) }}>Turn on</Button>}>
+          Sound is off in this browser, so you will not hear alerts. Tap Turn on.
+        </Alert>
+      )}
       <Snackbar open={!!notice} autoHideDuration={6000} onClose={() => setNotice('')} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} sx={{ mb: 9 }}>
         <Alert severity="info" variant="filled" onClose={() => setNotice('')} sx={{ width: '100%' }}>{notice}</Alert>
       </Snackbar>
