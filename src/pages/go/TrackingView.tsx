@@ -1,3 +1,4 @@
+import { distanceKm, NEAR_DROP_KM } from '../../geo'
 import { formatDateTime } from '../../utils'
 import { useState } from 'react'
 import { Alert, Avatar, Box, Button, Chip, IconButton, LinearProgress, Paper, Stack, Typography } from '@mui/material'
@@ -24,7 +25,8 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
 
   const index = order.status === 'REQUESTED' ? 0 : order.status === 'ASSIGNED' ? 1 : 2
   const driverPin = order.driverLat != null && order.driverLng != null ? { lat: order.driverLat, lng: order.driverLng } : null
-  const headline = order.status === 'REQUESTED' && order.scheduledFor ? `Scheduled for ${formatDateTime(order.scheduledFor)}` : order.status === 'REQUESTED' ? 'Finding a driver near you…' : order.status === 'ASSIGNED' ? `${order.driverName ?? 'Your driver'} is on the way to pickup` : 'Your parcel is on the way'
+  const kmToDrop = order.status === 'PICKED_UP' && order.driverLat != null && order.driverLng != null ? distanceKm(order.driverLat, order.driverLng, order.dropLat, order.dropLng) : null
+  const headline = kmToDrop !== null && kmToDrop <= NEAR_DROP_KM ? `Arriving soon · ${kmToDrop.toFixed(1)} km away` : order.status === 'REQUESTED' && order.scheduledFor ? `Scheduled for ${formatDateTime(order.scheduledFor)}` : order.status === 'REQUESTED' ? 'Finding a driver near you…' : order.status === 'ASSIGNED' ? `${order.driverName ?? 'Your driver'} is on the way to pickup` : 'Your parcel is on the way'
   const sub = order.status === 'REQUESTED' ? 'This usually takes a few minutes. You can leave this screen open, it updates by itself.' : order.status === 'ASSIGNED' ? 'Keep your parcel ready. Share the delivery code only at handover.' : `Heading to the drop point · about ${etaMinutes(order.vehicleType, order.distanceKm)} min trip`
   const canCancel = order.status === 'REQUESTED' || order.status === 'ASSIGNED'
   const Icon = vehicleInfo[order.vehicleType]?.Icon
