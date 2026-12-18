@@ -37,7 +37,7 @@ export default function GoMap({ pickup, drop, driver, stops = [], onMapClick, he
       <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Clicks onMapClick={onMapClick} />
       <Fit pins={pins} />
-      {pickup && drop && <Polyline positions={[pickup, ...stops, drop].map((p) => [p.lat, p.lng])} pathOptions={{ dashArray: '6 8', color: '#5878ec' }} />}
+      {pickup && drop && <Polyline positions={[pickup, ...stops, drop].map((p) => [p.lat, p.lng] as [number, number])} pathOptions={{ dashArray: '6 8', color: '#5878ec' }} />}
       {pickup && <CircleMarker center={[pickup.lat, pickup.lng]} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#1b8a3a', fillOpacity: 1 }}><Popup>Pickup</Popup></CircleMarker>}
       {stops.map((stop, index) => <CircleMarker key={index} center={[stop.lat, stop.lng]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#ed8b00', fillOpacity: 1 }}><Popup>Stop {index + 1}</Popup></CircleMarker>)}
       {drop && <CircleMarker center={[drop.lat, drop.lng]} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#d32f2f', fillOpacity: 1 }}><Popup>Drop</Popup></CircleMarker>}
