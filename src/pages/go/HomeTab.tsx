@@ -31,6 +31,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   const [receiverName, setReceiverName] = useState('')
   const [receiverPhone, setReceiverPhone] = useState('')
   const [promo, setPromo] = useState('')
+  const [when, setWhen] = useState('')
   const [promoNote, setPromoNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -94,7 +95,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
     try {
       await api.raw('POST', '/go/orders', {
         vehicleType: vehicle, pickupAddress: pickupText, pickupLat: pickup.lat, pickupLng: pickup.lng,
-        dropAddress: dropText, dropLat: drop.lat, dropLng: drop.lng, itemDescription: item || undefined, receiverName: receiverName.trim(), receiverPhone: receiverPhone.trim(), promoCode: promo.trim() || undefined,
+        dropAddress: dropText, dropLat: drop.lat, dropLng: drop.lng, itemDescription: item || undefined, receiverName: receiverName.trim(), receiverPhone: receiverPhone.trim(), promoCode: promo.trim() || undefined, scheduledFor: when ? new Date(when).toISOString() : undefined,
       }, token)
       onPlaced()
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not place the order') } finally { setBusy(false) }
@@ -148,6 +149,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
             <Divider sx={{ mb: 2 }} />
             <Typography sx={{ fontWeight: 700, mb: 1 }}>Choose a vehicle</Typography>
             {lines.length === 0 && <Typography color="text.secondary">Getting prices…</Typography>}
+            {!when && lines.some((l) => l.surge > 1) && <Alert severity="warning" sx={{ mb: 1 }}>High demand right now: prices are up to {Math.round(((lines[0]?.surge ?? 1) - 1) * 100)}%. Schedule for later to avoid it.</Alert>}
             <Stack spacing={1}>
               {lines.map((line) => {
                 const info = vehicleInfo[line.vehicleType]; const Icon = info?.Icon; const on = line.vehicleType === vehicle
@@ -178,6 +180,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
             <Stack spacing={1.5}>
               <TextField label="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} />
               <TextField label="Receiver phone" type="tel" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} />
+              <TextField size="small" type="datetime-local" label="Pick up later (optional)" value={when} onChange={(e) => setWhen(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} helperText="Leave empty to book now. Choose 30 minutes to 7 days ahead." />
               <Stack direction="row" spacing={1}>
                 <TextField fullWidth size="small" label="Promo code (optional)" value={promo} onChange={(e) => { setPromo(e.target.value.toUpperCase()); setPromoNote('') }}
                   helperText={promoNote} />
