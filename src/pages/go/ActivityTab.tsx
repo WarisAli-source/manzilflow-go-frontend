@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Button, Card, CardActionArea, Chip, Dialog, DialogContent, DialogTitle, Rating, Stack, Typography } from '@mui/material'
+import { Box, Button, Card, CardActionArea, Chip, Dialog, DialogContent, DialogTitle, Pagination, Rating, Stack, Typography } from '@mui/material'
 import { api } from '../../api'
 import { goStatusLabels, money, type GoOrder } from '../../go'
 import { formatDateTime } from '../../utils'
@@ -12,7 +12,11 @@ const filters = ['All', 'Delivered', 'Cancelled'] as const
 export default function ActivityTab({ orders, token, onChange, onTrack, onRebook }: Props) {
   const [filter, setFilter] = useState<(typeof filters)[number]>('All')
   const [openId, setOpenId] = useState<number | null>(null)
+  const [page, setPage] = useState(1)
   const shown = orders.filter((o) => filter === 'All' || (filter === 'Delivered' ? o.status === 'DELIVERED' : o.status === 'CANCELLED'))
+  const pageSize = 10
+  const pageCount = Math.max(1, Math.ceil(shown.length / pageSize))
+  const visible = shown.slice((page - 1) * pageSize, page * pageSize)
   const open = orders.find((o) => o.id === openId)
   const isLive = (o: GoOrder) => o.status === 'REQUESTED' || o.status === 'ASSIGNED' || o.status === 'PICKED_UP'
 
@@ -23,10 +27,10 @@ export default function ActivityTab({ orders, token, onChange, onTrack, onRebook
   return (
     <Box sx={{ p: 2.5 }}>
       <Typography variant="h5" sx={{ fontWeight: 800, mb: 1.5 }}>Your activity</Typography>
-      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>{filters.map((f) => <Chip key={f} label={f} clickable color={filter === f ? 'primary' : 'default'} onClick={() => setFilter(f)} />)}</Stack>
+      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>{filters.map((f) => <Chip key={f} label={f} clickable color={filter === f ? 'primary' : 'default'} onClick={() => { setFilter(f); setPage(1) }} />)}</Stack>
       {shown.length === 0 && <Typography color="text.secondary" sx={{ mt: 4, textAlign: 'center' }}>{orders.length === 0 ? 'No deliveries yet. Book your first one from Home.' : 'Nothing here.'}</Typography>}
       <Stack spacing={1.5}>
-        {shown.map((o) => {
+        {visible.map((o) => {
           const drop = splitAddress(o.dropAddress); const Icon = vehicleInfo[o.vehicleType]?.Icon
           return (
             <Card key={o.id} variant="outlined">
@@ -48,6 +52,7 @@ export default function ActivityTab({ orders, token, onChange, onTrack, onRebook
           )
         })}
       </Stack>
+      {pageCount > 1 && <Pagination count={pageCount} page={Math.min(page, pageCount)} onChange={(_, value) => setPage(value)} sx={{ display: 'flex', justifyContent: 'center', mt: 2 }} />}
 
       <Dialog open={!!open} onClose={() => setOpenId(null)} fullWidth maxWidth="xs">
         {open && (
