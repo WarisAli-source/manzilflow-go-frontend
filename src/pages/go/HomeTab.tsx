@@ -76,7 +76,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   }, [])
 
   useEffect(() => {
-    if (!pickup || !drop || stops.some((stop) => !stop.address.trim() || stop.latitude == null || stop.longitude == null)) return
+    if (!pickup || !drop || stops.some((stop) => !stop.address.trim() || stop.latitude == null || stop.longitude == null)) { setQuote([]); return }
     api.raw<GoQuoteLine[]>('POST', '/go/quote', { pickupLat: pickup.lat, pickupLng: pickup.lng, dropLat: drop.lat, dropLng: drop.lng, stops: stops.map((stop) => ({ address: stop.address, latitude: stop.latitude, longitude: stop.longitude })) }, token)
       .then((lines) => { const sorted = [...lines].sort((a, b) => a.fare - b.fare); setQuote(sorted); setVehicle((current) => (sorted.some((l) => l.vehicleType === current) ? current : sorted[0]?.vehicleType ?? '')) })
       .catch(() => setQuote([]))
@@ -128,7 +128,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   return (
     <Box>
       <Box sx={{ position: 'relative', isolation: 'isolate' }}>
-        <GoMap pickup={pickup} drop={drop} onMapClick={pickOnMap} height="40dvh" />
+        <GoMap pickup={pickup} drop={drop} stops={stops.filter((stop) => stop.latitude != null && stop.longitude != null).map((stop) => ({ lat: stop.latitude!, lng: stop.longitude! }))} onMapClick={pickOnMap} height="40dvh" />
         <Chip size="small" label={target === 'pickup' ? 'Tap map to set pickup' : 'Tap map to set drop'} sx={{ position: 'absolute', top: 10, left: 56, zIndex: 500, bgcolor: 'background.paper', boxShadow: 2 }} />
       </Box>
 
