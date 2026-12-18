@@ -1,6 +1,6 @@
 import { useGoEvents } from '../useGoEvents'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Accordion, AccordionDetails, AccordionSummary, Divider, LinearProgress, MenuItem, Skeleton, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Alert, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Accordion, AccordionDetails, AccordionSummary, Divider, LinearProgress, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
@@ -10,6 +10,7 @@ import SoundToggle from '../components/SoundToggle'
 import { audioReady, isSoundMuted, playSound, unlockAudio, type SoundKind } from '../sound'
 import type { AuthUser } from '../types'
 import { goVehicleLabels, money, type AvailableJob, type DriverProfile, type GoEarnings, type GoOrder } from '../go'
+import { EmptyState, SkeletonList, StatCard } from '../ui'
 import ActiveJob from './driver/ActiveJob'
 import EarningsTab from './driver/EarningsTab'
 import TripsTab from './driver/TripsTab'
@@ -45,10 +46,6 @@ function alertNewRequest() {
     osc.start()
     osc.stop(ctx.currentTime + 0.25)
   } catch { /* sound blocked */ }
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return <Box sx={{ flex: 1, p: 1.5, borderRadius: 3, bgcolor: 'action.hover', textAlign: 'center' }}><Typography sx={{ fontWeight: 800 }}>{value}</Typography><Typography variant="caption" color="text.secondary">{label}</Typography></Box>
 }
 
 export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Props) {
@@ -233,9 +230,9 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
                 </Stack>
               </Paper>
               <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
-                <Stat label="Today" value={money(today?.today ?? 0)} />
-                <Stat label="Trips" value={String(today?.trips ?? 0)} />
-                <Stat label="Rating" value={profile?.rating ? `★ ${profile.rating.toFixed(1)}` : '–'} />
+                <StatCard label="Today" value={money(today?.today ?? 0)} />
+                <StatCard label="Trips" value={String(today?.trips ?? 0)} />
+                <StatCard label="Rating" value={profile?.rating ? `★ ${profile.rating.toFixed(1)}` : '–'} />
               </Stack>
               <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
                 <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
@@ -246,8 +243,8 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
               </Paper>
               {sharing && <Alert severity="info" sx={{ mb: 2 }}>{sharing}</Alert>}
               {message && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setMessage('')}>{message}</Alert>}
-              {!loaded && <Skeleton variant="rounded" height={120} sx={{ mb: 2 }} />}
-              {loaded && online && available.length === 0 && <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>Looking for requests near you…</Typography>}
+              {!loaded && <SkeletonList rows={1} height={120} />}
+              {loaded && online && available.length === 0 && <EmptyState title="Looking for requests near you…" hint="Stay on this screen. New requests appear instantly." />}
               {online && available.map((job) => <RequestCard key={job.id} job={job} busy={busy} onAccept={() => void accept(job)} />)}
             </>
           )}
@@ -266,8 +263,8 @@ export default function GoDriverPage({ user, dark, onToggleMode, onSignOut }: Pr
             </Box>
           </Stack>
           <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
-            <Stat label="Rating" value={profile?.rating ? `★ ${profile.rating.toFixed(1)} (${profile.ratingCount})` : 'No ratings'} />
-            <Stat label="Trips" value={String(profile?.trips ?? 0)} />
+            <StatCard label="Rating" value={profile?.rating ? `★ ${profile.rating.toFixed(1)} (${profile.ratingCount})` : 'No ratings'} />
+            <StatCard label="Trips" value={String(profile?.trips ?? 0)} />
           </Stack>
           <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
             <Typography variant="caption" color="text.secondary">VEHICLE</Typography>

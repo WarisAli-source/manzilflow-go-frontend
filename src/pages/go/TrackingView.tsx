@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Alert, Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Avatar, Box, Button, Chip, IconButton, LinearProgress, Paper, Stack, Typography } from '@mui/material'
 import CallRoundedIcon from '@mui/icons-material/CallRounded'
 import { api } from '../../api'
+import { ConfirmDialog } from '../../ui'
 import GoMap from '../../components/LazyGoMap'
 import { goStatusLabels, money, type GoOrder } from '../../go'
 import { etaMinutes, initials, vehicleInfo } from './vehicles'
@@ -109,11 +110,9 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
         </Stack>
       </Paper>
 
-      <Dialog open={confirm} onClose={() => setConfirm(false)}>
-        <DialogTitle>Cancel this delivery?</DialogTitle>
-        <DialogContent><Typography>{order.status === 'ASSIGNED' ? 'A driver is already on the way, so a ₹20 cancellation fee applies. ' : ''}You can book again at any time.</Typography></DialogContent>
-        <DialogActions><Button onClick={() => setConfirm(false)}>Keep order</Button><Button color="error" onClick={() => void cancel()}>Cancel order</Button></DialogActions>
-      </Dialog>
+      <ConfirmDialog open={confirm} title="Cancel this delivery?" danger confirmLabel="Cancel order" cancelLabel="Keep order"
+        message={`${order.status === 'ASSIGNED' ? 'A driver is already on the way, so a ₹20 cancellation fee applies. ' : ''}You can book again at any time.`}
+        onConfirm={() => void cancel()} onClose={() => setConfirm(false)} />
     </Box>
   )
 }
