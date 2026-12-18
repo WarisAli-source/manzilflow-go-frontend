@@ -32,6 +32,11 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   const [receiverPhone, setReceiverPhone] = useState('')
   const [promo, setPromo] = useState('')
   const [when, setWhen] = useState('')
+  const [clock, setClock] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 20000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [promoNote, setPromoNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -87,8 +92,18 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
     void reversePlace(pin.lat, pin.lng).then((name) => { if (name) (kind === 'pickup' ? setPickupText : setDropText)(name) })
   }
 
+  function localInput(date: Date) {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+  const minWhen = localInput(new Date(clock + 31 * 60000))
+  const maxWhen = localInput(new Date(clock + 7 * 24 * 3600000 - 60000))
+  const whenTooSoon = !!when && new Date(when).getTime() < clock + 30 * 60000
+  const whenLabel = when ? new Date(when).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''
+
   async function book() {
     setError('')
+    if (when && new Date(when).getTime() < Date.now() + 30 * 60000) { setError('Pick a time at least 30 minutes from now, or clear it to book now.'); return }
     if (!pickup || !drop) { setError('Set pickup and drop first.'); return }
     if (!receiverName.trim() || receiverPhone.replace(/\D/g, '').length < 10) { setError('Enter the receiver name and a valid 10 digit phone number.'); return }
     setBusy(true)
@@ -180,7 +195,9 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
             <Stack spacing={1.5}>
               <TextField label="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} />
               <TextField label="Receiver phone" type="tel" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} />
-              <TextField size="small" type="datetime-local" label="Pick up later (optional)" value={when} onChange={(e) => setWhen(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} helperText="Leave empty to book now. Choose 30 minutes to 7 days ahead." />
+              <TextField size="small" type="datetime-local" label="Pick up later (optional)" value={when} onChange={(e) => setWhen(e.target.value)} error={whenTooSoon}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: minWhen, max: maxWhen }, input: { endAdornment: when ? <Button size="small" onClick={() => setWhen('')}>Clear</Button> : undefined } }}
+                helperText={whenTooSoon ? 'Choose a time at least 30 minutes from now.' : when ? 'Scheduled booking. Clear the time to book now instead.' : 'Leave empty to book now. Or choose 30 minutes to 7 days ahead.'} />
               <Stack direction="row" spacing={1}>
                 <TextField fullWidth size="small" label="Promo code (optional)" value={promo} onChange={(e) => { setPromo(e.target.value.toUpperCase()); setPromoNote('') }}
                   helperText={promoNote} />
@@ -198,7 +215,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
 
             {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
             <Button fullWidth variant="contained" size="large" disabled={busy || !chosen} onClick={() => void book()} sx={{ mt: 2, py: 1.6, borderRadius: 3, fontSize: 17, fontWeight: 800 }}>
-              {busy ? 'Booking…' : chosen ? `Book ${vehicleInfo[chosen.vehicleType]?.label ?? chosen.vehicleType} · ${money(chosen.fare)}` : 'Choose a vehicle'}
+              {busy ? (when ? 'Scheduling…' : 'Booking…') : chosen ? `${when ? `Schedule for ${whenLabel}` : 'Book now'} · ${vehicleInfo[chosen.vehicleType]?.label ?? chosen.vehicleType} · ${money(chosen.fare)}` : 'Choose a vehicle'}
             </Button>
           </Box>
         )}
