@@ -76,7 +76,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   }, [])
 
   useEffect(() => {
-    if (!pickup || !drop || stops.some((stop) => !stop.address.trim() || stop.latitude == null || stop.longitude == null)) { setQuote([]); return }
+    if (!pickup || !drop || stops.some((stop) => !stop.address.trim() || stop.latitude == null || stop.longitude == null)) return
     api.raw<GoQuoteLine[]>('POST', '/go/quote', { pickupLat: pickup.lat, pickupLng: pickup.lng, dropLat: drop.lat, dropLng: drop.lng, stops: stops.map((stop) => ({ address: stop.address, latitude: stop.latitude, longitude: stop.longitude })) }, token)
       .then((lines) => { const sorted = [...lines].sort((a, b) => a.fare - b.fare); setQuote(sorted); setVehicle((current) => (sorted.some((l) => l.vehicleType === current) ? current : sorted[0]?.vehicleType ?? '')) })
       .catch(() => setQuote([]))
@@ -121,7 +121,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not place the order') } finally { setBusy(false) }
   }
 
-  const lines = pickup && drop ? quote : []
+  const lines = pickup && drop && stops.every((stop) => stop.address.trim() && stop.latitude != null && stop.longitude != null) ? quote : []
   const chosen = lines.find((line) => line.vehicleType === vehicle)
   const savedIcon = (label: string) => (label === 'Home' ? <HomeRoundedIcon /> : label === 'Work' ? <WorkRoundedIcon /> : <HistoryRoundedIcon />)
 
