@@ -16,9 +16,9 @@ export default function GoChatPanel({ orderId, token, role }: Props) {
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to load chat') }
   }, [base, token])
   useEffect(() => {
-    void load()
+    const first = window.setTimeout(() => void load(), 0)
     const timer = window.setInterval(() => { if (!document.hidden) void load() }, 5000)
-    return () => window.clearInterval(timer)
+    return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [load])
   async function send() {
     const message = draft.trim()
