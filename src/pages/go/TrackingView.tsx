@@ -111,7 +111,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
 
       <Dialog open={confirm} onClose={() => setConfirm(false)}>
         <DialogTitle>Cancel this delivery?</DialogTitle>
-        <DialogContent><Typography>{order.status === 'ASSIGNED' ? 'A driver is already on the way. ' : ''}You can book again at any time.</Typography></DialogContent>
+        <DialogContent><Typography>{order.status === 'ASSIGNED' ? 'A driver is already on the way, so a ₹20 cancellation fee applies. ' : ''}You can book again at any time.</Typography></DialogContent>
         <DialogActions><Button onClick={() => setConfirm(false)}>Keep order</Button><Button color="error" onClick={() => void cancel()}>Cancel order</Button></DialogActions>
       </Dialog>
     </Box>

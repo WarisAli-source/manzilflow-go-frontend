@@ -183,6 +183,7 @@ export const api = {
   raw: <T>(method: string, path: string, body: unknown, token: string) =>
     request<T>(path, { method, body: body === undefined ? undefined : jsonBody(body) }, token),
   blob: (path: string, token: string) => requestFile(path, token),
+  upload: (path: string, file: File, token: string) => request<void>(path, { method: 'POST', body: fileBody(file) }, token),
   exportCsv: (kind: string, token: string) => requestFile(`/export/${kind}`, token),
   importCsv: (kind: string, file: File, token: string) =>
     request<{ imported: number; errors: string[] }>(`/import/${kind}`, { method: 'POST', body: fileBody(file) }, token),
