@@ -13,6 +13,8 @@ test('customer books a delivery, driver accepts, picks up and delivers it', asyn
   await page.route('**/nominatim.openstreetmap.org/reverse**', (route) => route.fulfill({ json: { display_name: 'Hazratganj, Lucknow' } }))
   await page.route('**/nominatim.openstreetmap.org/search**', (route) => route.fulfill({ json: [{ display_name: 'Gomti Nagar, Lucknow', lat: '26.8560', lon: '80.9900' }] }))
   await page.route('**/api/v1/go/events', (route) => route.abort())
+  await page.route('**/api/v1/go/orders/*/messages', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/go/driver/jobs/*/messages', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/v1/go/me', (route) => route.fulfill({ json: { phoneNumber: customer.phoneNumber, fullName: 'Test Customer', complete: true, places: [] } }))
   await page.route('**/api/v1/go/quote', (route) => route.fulfill({ json: [{ vehicleType: 'BIKE', distanceKm: 7.2, fare: 95, surge: 1 }] }))
   await page.route('**/api/v1/go/orders', async (route) => {
