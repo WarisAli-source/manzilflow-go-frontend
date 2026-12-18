@@ -11,7 +11,8 @@ import HomeTab, { type Prefill } from './go/HomeTab'
 import TrackingView from './go/TrackingView'
 import ActivityTab from './go/ActivityTab'
 import AccountTab from './go/AccountTab'
-import { playSound, type SoundKind } from '../sound'
+import { distanceKm, NEAR_DROP_KM } from '../geo'
+import { playSound, vibrate, type SoundKind } from '../sound'
 
 type Props = { token: string; phone: string; dark: boolean; onToggleMode: () => void; onSignOut: () => void }
 const live = (o: GoOrder) => o.status === 'REQUESTED' || o.status === 'ASSIGNED' || o.status === 'PICKED_UP'
@@ -26,6 +27,7 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
   const [ratePrompt, setRatePrompt] = useState<number | null>(null)
   const [tipped, setTipped] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
+  const nearAlerted = useRef<Set<number>>(new Set())
   const previous = useRef<GoOrder[]>([])
 
   const load = useCallback(async () => {
@@ -45,6 +47,16 @@ export default function GoCustomerPage({ token, phone, dark, onToggleMode, onSig
           }
           const alert = alerts[order.status]
           if (alert) { playSound(alert.sound); setNotice(alert.text) }
+        }
+      }
+      // Heads-up once per order when the driver is within 2 km of the drop.
+      for (const order of list) {
+        if (order.status !== 'PICKED_UP' || order.driverLat == null || order.driverLng == null || nearAlerted.current.has(order.id)) continue
+        if (distanceKm(order.driverLat, order.driverLng, order.dropLat, order.dropLng) <= NEAR_DROP_KM) {
+          nearAlerted.current.add(order.id)
+          playSound('statusChange')
+          vibrate([200, 100, 200])
+          setNotice(`Your parcel for order #${order.id} is almost there. Keep the delivery code ready.`)
         }
       }
       const justDelivered = list.find((o) => o.status === 'DELIVERED' && !o.rating && previous.current.some((p) => p.id === o.id && live(p)))
