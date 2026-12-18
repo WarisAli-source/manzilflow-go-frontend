@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Box, ButtonBase, Button, Chip, Divider, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, ButtonBase, Button, Chip, Divider, FormControlLabel, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded'
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
@@ -32,6 +32,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   const [receiverPhone, setReceiverPhone] = useState('')
   const [promo, setPromo] = useState('')
   const [when, setWhen] = useState('')
+  const [scheduleOn, setScheduleOn] = useState(false)
   const [clock, setClock] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 20000)
@@ -103,6 +104,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
 
   async function book() {
     setError('')
+    if (scheduleOn && !when) { setError('Choose a pickup date and time, or switch to Book now.'); return }
     if (when && new Date(when).getTime() < Date.now() + 30 * 60000) { setError('Pick a time at least 30 minutes from now, or clear it to book now.'); return }
     if (!pickup || !drop) { setError('Set pickup and drop first.'); return }
     if (!receiverName.trim() || receiverPhone.replace(/\D/g, '').length < 10) { setError('Enter the receiver name and a valid 10 digit phone number.'); return }
@@ -195,9 +197,16 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
             <Stack spacing={1.5}>
               <TextField label="Receiver name" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} />
               <TextField label="Receiver phone" type="tel" value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} />
-              <TextField size="small" type="datetime-local" label="Pick up later (optional)" value={when} onChange={(e) => setWhen(e.target.value)} error={whenTooSoon}
-                slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: minWhen, max: maxWhen }, input: { endAdornment: when ? <Button size="small" onClick={() => setWhen('')}>Clear</Button> : undefined } }}
-                helperText={whenTooSoon ? 'Choose a time at least 30 minutes from now.' : when ? 'Scheduled booking. Clear the time to book now instead.' : 'Leave empty to book now. Or choose 30 minutes to 7 days ahead.'} />
+              <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                <FormControlLabel sx={{ m: 0, width: '100%', justifyContent: 'space-between' }} labelPlacement="start"
+                  label={<Box><Typography sx={{ fontWeight: 600 }}>{scheduleOn ? 'Schedule for later' : 'Book now'}</Typography><Typography variant="caption" color="text.secondary">{scheduleOn ? 'Pick a time 30 minutes to 7 days ahead.' : 'A driver is found right away.'}</Typography></Box>}
+                  control={<Switch checked={scheduleOn} onChange={(_, on) => { setScheduleOn(on); setWhen(on ? localInput(new Date(Date.now() + 60 * 60000)) : '') }} />} />
+                {scheduleOn && (
+                  <TextField fullWidth size="small" type="datetime-local" label="Pickup date and time" value={when} onChange={(e) => setWhen(e.target.value)} error={whenTooSoon || !when} sx={{ mt: 1.5 }}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: minWhen, max: maxWhen } }}
+                    helperText={whenTooSoon ? 'Choose a time at least 30 minutes from now.' : !when ? 'Choose a date and time.' : 'Surge pricing does not apply to scheduled bookings.'} />
+                )}
+              </Paper>
               <Stack direction="row" spacing={1}>
                 <TextField fullWidth size="small" label="Promo code (optional)" value={promo} onChange={(e) => { setPromo(e.target.value.toUpperCase()); setPromoNote('') }}
                   helperText={promoNote} />
