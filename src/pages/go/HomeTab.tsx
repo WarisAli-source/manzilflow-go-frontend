@@ -14,6 +14,7 @@ import type { SavedPlace } from '../../savedPlaces'
 import { etaMinutes, splitAddress, vehicleInfo } from './vehicles'
 
 type Pin = { lat: number; lng: number } | null
+type StopDraft = { address: string; latitude: number | null; longitude: number | null }
 export type Prefill = { pickup: PlaceResult; drop: PlaceResult } | null
 const itemChips = ['Documents', 'Parcel', 'Food', 'Groceries', 'Clothes', 'Other']
 
@@ -24,6 +25,7 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   const [drop, setDrop] = useState<Pin>(prefill ? { lat: prefill.drop.lat, lng: prefill.drop.lng } : null)
   const [pickupText, setPickupText] = useState(prefill?.pickup.address ?? '')
   const [dropText, setDropText] = useState(prefill?.drop.address ?? '')
+  const [stops, setStops] = useState<StopDraft[]>([])
   const [target, setTarget] = useState<'pickup' | 'drop'>(prefill ? 'drop' : 'pickup')
   const [quote, setQuote] = useState<GoQuoteLine[]>([])
   const [vehicle, setVehicle] = useState('')
@@ -74,11 +76,11 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
   }, [])
 
   useEffect(() => {
-    if (!pickup || !drop) return
-    api.raw<GoQuoteLine[]>('POST', '/go/quote', { pickupLat: pickup.lat, pickupLng: pickup.lng, dropLat: drop.lat, dropLng: drop.lng }, token)
+    if (!pickup || !drop || stops.some((stop) => !stop.address.trim() || stop.latitude == null || stop.longitude == null)) return
+    api.raw<GoQuoteLine[]>('POST', '/go/quote', { pickupLat: pickup.lat, pickupLng: pickup.lng, dropLat: drop.lat, dropLng: drop.lng, stops: stops.map((stop) => ({ address: stop.address, latitude: stop.latitude, longitude: stop.longitude })) }, token)
       .then((lines) => { const sorted = [...lines].sort((a, b) => a.fare - b.fare); setQuote(sorted); setVehicle((current) => (sorted.some((l) => l.vehicleType === current) ? current : sorted[0]?.vehicleType ?? '')) })
       .catch(() => setQuote([]))
-  }, [pickup, drop, token])
+  }, [pickup, drop, stops, token])
 
   function setPlace(kind: 'pickup' | 'drop', place: PlaceResult) {
     const pin = { lat: place.lat, lng: place.lng }
@@ -107,25 +109,26 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
     if (scheduleOn && !when) { setError('Choose a pickup date and time, or switch to Book now.'); return }
     if (when && new Date(when).getTime() < Date.now() + 30 * 60000) { setError('Pick a time at least 30 minutes from now, or clear it to book now.'); return }
     if (!pickup || !drop) { setError('Set pickup and drop first.'); return }
+    if (stops.some((stop) => !stop.address.trim() || stop.latitude == null || stop.longitude == null)) { setError('Choose a location for each added stop or remove the empty stop.'); return }
     if (!receiverName.trim() || receiverPhone.replace(/\D/g, '').length < 10) { setError('Enter the receiver name and a valid 10 digit phone number.'); return }
     setBusy(true)
     try {
       await api.raw('POST', '/go/orders', {
         vehicleType: vehicle, pickupAddress: pickupText, pickupLat: pickup.lat, pickupLng: pickup.lng,
-        dropAddress: dropText, dropLat: drop.lat, dropLng: drop.lng, itemDescription: item || undefined, receiverName: receiverName.trim(), receiverPhone: receiverPhone.trim(), promoCode: promo.trim() || undefined, scheduledFor: when ? new Date(when).toISOString() : undefined,
+        dropAddress: dropText, dropLat: drop.lat, dropLng: drop.lng, stops: stops.map((stop) => ({ address: stop.address, latitude: stop.latitude, longitude: stop.longitude })), itemDescription: item || undefined, receiverName: receiverName.trim(), receiverPhone: receiverPhone.trim(), promoCode: promo.trim() || undefined, scheduledFor: when ? new Date(when).toISOString() : undefined,
       }, token)
       onPlaced()
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not place the order') } finally { setBusy(false) }
   }
 
-  const lines = pickup && drop ? quote : []
+  const lines = pickup && drop && stops.every((stop) => stop.address.trim() && stop.latitude != null && stop.longitude != null) ? quote : []
   const chosen = lines.find((line) => line.vehicleType === vehicle)
   const savedIcon = (label: string) => (label === 'Home' ? <HomeRoundedIcon /> : label === 'Work' ? <WorkRoundedIcon /> : <HistoryRoundedIcon />)
 
   return (
     <Box>
       <Box sx={{ position: 'relative', isolation: 'isolate' }}>
-        <GoMap pickup={pickup} drop={drop} onMapClick={pickOnMap} height="40dvh" />
+        <GoMap pickup={pickup} drop={drop} stops={stops.filter((stop) => stop.latitude != null && stop.longitude != null).map((stop) => ({ lat: stop.latitude!, lng: stop.longitude! }))} onMapClick={pickOnMap} height="40dvh" />
         <Chip size="small" label={target === 'pickup' ? 'Tap map to set pickup' : 'Tap map to set drop'} sx={{ position: 'absolute', top: 10, left: 56, zIndex: 500, bgcolor: 'background.paper', boxShadow: 2 }} />
       </Box>
 
@@ -138,12 +141,14 @@ export default function HomeTab({ token, orders, saved, prefill, hasLive, onBack
             onChange={(text) => { setPickupText(text); if (!text) setPickup(null) }} onPick={(place) => setPlace('pickup', place)} />
           <AddressSearch label="Deliver to" dotColor="#d32f2f" value={dropText} onFocus={() => setTarget('drop')}
             onChange={(text) => { setDropText(text); if (!text) setDrop(null) }} onPick={(place) => setPlace('drop', place)} />
+          {stops.map((stop, index) => <Stack key={index} direction="row" spacing={1} sx={{ alignItems: "center" }}><Box sx={{ flex: 1 }}><AddressSearch label={"Stop " + (index + 1)} dotColor="#ed8b00" value={stop.address} onChange={(address) => setStops((current) => current.map((item, i) => i === index ? { address, latitude: null, longitude: null } : item))} onPick={(place) => setStops((current) => current.map((item, i) => i === index ? { address: place.address, latitude: place.lat, longitude: place.lng } : item))} /></Box><Button color="error" size="small" onClick={() => setStops((current) => current.filter((_, i) => i !== index))}>Remove</Button></Stack>)}
+          {stops.length < 5 && <Button size="small" onClick={() => setStops((current) => [...current, { address: "", latitude: null, longitude: null }])}>+ Add stop (up to 5)</Button>}
         </Stack>
 
         <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', rowGap: 1 }}>
           <Chip icon={<MyLocationRoundedIcon />} clickable color="primary" variant="outlined" disabled={locating} label={locating ? 'Locating…' : 'Current location'} onClick={() => locate(false)} />
           {saved.map((place) => <Chip key={place.label} icon={savedIcon(place.label)} clickable variant="outlined" label={place.label} onClick={() => choose(place)} />)}
-          {(pickup || drop) && <Chip clickable label="Reset" onClick={() => { setPickup(null); setDrop(null); setPickupText(''); setDropText(''); setQuote([]); setTarget('pickup') }} />}
+          {(pickup || drop) && <Chip clickable label="Reset" onClick={() => { setPickup(null); setDrop(null); setPickupText(''); setDropText(''); setStops([]); setQuote([]); setTarget('pickup') }} />}
         </Stack>
 
         {!drop && recents.length > 0 && (

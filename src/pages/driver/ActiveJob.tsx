@@ -5,6 +5,7 @@ import GoMap from '../../components/LazyGoMap'
 import { api } from '../../api'
 import { goStatusLabels, goVehicleLabels, money, type GoOrder } from '../../go'
 import { playSound } from '../../sound'
+import GoChatPanel from '../../components/GoChatPanel'
 
 type Props = { job: GoOrder; token: string; onChange: () => void; onDelivered?: (jobId: number) => void }
 
@@ -31,7 +32,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
 
   return (
     <Box>
-      <GoMap pickup={{ lat: job.pickupLat, lng: job.pickupLng }} drop={{ lat: job.dropLat, lng: job.dropLng }} driver={driver} height={260} />
+      <GoMap pickup={{ lat: job.pickupLat, lng: job.pickupLng }} drop={{ lat: job.dropLat, lng: job.dropLng }} stops={(job.stops ?? []).map((stop) => ({ lat: stop.latitude, lng: stop.longitude }))} driver={driver} height={260} />
       <Paper elevation={6} sx={{ mt: -3, position: 'relative', borderRadius: '24px 24px 0 0', p: 2.5 }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 800 }}>{toPickup ? 'Head to pickup' : 'Deliver the parcel'}</Typography>
@@ -40,6 +41,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
         {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
         <Typography variant="caption" color="text.secondary">PICKUP</Typography>
         <Typography sx={{ mb: 1, fontWeight: toPickup ? 700 : 400 }}>{job.pickupAddress}</Typography>
+        {(job.stops ?? []).map((stop, index) => <Box key={index}><Typography variant="caption" color="text.secondary">STOP {index + 1}</Typography><Typography sx={{ mb: 1 }}>{stop.address}</Typography></Box>)}
         <Typography variant="caption" color="text.secondary">DROP</Typography>
         <Typography sx={{ mb: 1, fontWeight: toPickup ? 400 : 700 }}>{job.dropAddress}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -62,6 +64,7 @@ export default function ActiveJob({ job, token, onChange, onDelivered }: Props) 
             }} />
           </Button>
         )}
+        <GoChatPanel orderId={job.id} token={token} role="driver" />
         {job.status === 'PICKED_UP' && (
           <Stack direction="row" spacing={1}>
             <TextField size="small" fullWidth label="Receiver's 6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />

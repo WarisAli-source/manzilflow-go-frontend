@@ -12,6 +12,7 @@ export interface GoOrder {
   dropAddress: string
   dropLat: number
   dropLng: number
+  stops?: { address: string; latitude: number; longitude: number }[]
   itemDescription?: string | null
   receiverName: string
   receiverPhone: string

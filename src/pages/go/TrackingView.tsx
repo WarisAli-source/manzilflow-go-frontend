@@ -10,6 +10,7 @@ import { goStatusLabels, money, type GoOrder } from '../../go'
 import { etaMinutes, initials, vehicleInfo } from './vehicles'
 import { useDriverPhoto } from './useDriverPhoto'
 import { playSound } from '../../sound'
+import GoChatPanel from '../../components/GoChatPanel'
 
 const steps = ['Booked', 'Driver assigned', 'Picked up', 'Delivered']
 
@@ -39,7 +40,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
   return (
     <Box>
       <Box sx={{ position: 'relative', isolation: 'isolate' }}>
-        <GoMap pickup={{ lat: order.pickupLat, lng: order.pickupLng }} drop={{ lat: order.dropLat, lng: order.dropLng }} driver={driverPin} height="42dvh" />
+        <GoMap pickup={{ lat: order.pickupLat, lng: order.pickupLng }} drop={{ lat: order.dropLat, lng: order.dropLng }} stops={(order.stops ?? []).map((stop) => ({ lat: stop.latitude, lng: stop.longitude }))} driver={driverPin} height="42dvh" />
       </Box>
       <Paper elevation={6} sx={{ position: 'relative', zIndex: 1100, mt: -3, borderRadius: '24px 24px 0 0', p: 2.5, pb: 3 }}>
         {orders.length > 1 && (
@@ -77,6 +78,8 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
           </Stack>
         )}
 
+        {order.driverName && order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && <GoChatPanel orderId={order.id} token={token} role="customer" />}
+
         {order.deliveryCode && (
           <Box sx={{ mt: 2, p: 2, borderRadius: 2, border: 1, borderColor: 'divider', textAlign: 'center' }}>
             <Typography variant="caption" color="text.secondary">Delivery code · tell the driver only at handover</Typography>
@@ -91,6 +94,7 @@ export default function TrackingView({ orders, token, onChange, onBookAnother }:
             <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#1b8a3a', mt: 0.8, flexShrink: 0 }} />
             <Box><Typography variant="caption" color="text.secondary">Pickup</Typography><Typography variant="body2">{order.pickupAddress}</Typography></Box>
           </Stack>
+          {(order.stops ?? []).map((stop, index) => <Box key={index}><Box sx={{ ml: '4px', borderLeft: 2, borderColor: 'divider', height: 14 }} /><Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}><Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#ed8b00', mt: 0.8, flexShrink: 0 }} /><Box><Typography variant="caption" color="text.secondary">Stop {index + 1}</Typography><Typography variant="body2">{stop.address}</Typography></Box></Stack></Box>)}
           <Box sx={{ ml: '4px', borderLeft: 2, borderColor: 'divider', height: 14 }} />
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
             <Box sx={{ width: 10, height: 10, bgcolor: '#d32f2f', mt: 0.8, flexShrink: 0 }} />
