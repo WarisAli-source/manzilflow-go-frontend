@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Box, Button, Divider, Paper, Stack, TextField, Typography } from '@mui/material'
 import { api } from '../api'
+import { useGoEvents } from '../useGoEvents'
 
 type ChatMessage = { id: number; senderType: 'CUSTOMER' | 'DRIVER'; senderName: string; message: string; createdAt: string }
 type Props = { orderId: number; token: string; role: 'customer' | 'driver' }
@@ -15,9 +16,10 @@ export default function GoChatPanel({ orderId, token, role }: Props) {
     try { setMessages(await api.raw<ChatMessage[]>('GET', base, undefined, token)); setError('') }
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to load chat') }
   }, [base, token])
+  useGoEvents(token, () => { if (!document.hidden) void load() })
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
-    const timer = window.setInterval(() => { if (!document.hidden) void load() }, 5000)
+    const timer = window.setInterval(() => { if (!document.hidden) void load() }, 20000)
     return () => { window.clearTimeout(first); window.clearInterval(timer) }
   }, [load])
   async function send() {
